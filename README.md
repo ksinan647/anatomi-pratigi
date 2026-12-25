@@ -2,7 +2,7 @@
 
 **Aç ve kullan:** https://ksinan647.github.io/anatomi-pratigi/
 
-Üç boyutlu maketlerle Latince anatomi adı çalışma sayfası. 13 model: döndür, yakınlaştır, bir yapıya dokun (**Öğren**), yıldızlı yapının adını yaz (**Sınav**), anlatımlı hareketi izle (**Film**). Açık ve koyu görünüm var.
+Üç boyutlu maketlerle Latince anatomi adı çalışma sayfası. 14 model: döndür, yakınlaştır, bir yapıya dokun (**Öğren**), yıldızlı yapının adını yaz (**Sınav**), anlatımlı hareketi izle (**Film**). Açık ve koyu görünüm var.
 
 > **Eğitim amaçlıdır; anatomi uzmanı denetiminden geçmedi.** Ders kitabının, atlasın ya da maketin yerine geçmez.
 

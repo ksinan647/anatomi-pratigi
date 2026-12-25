@@ -68,6 +68,10 @@ legend { padding: 0; margin-bottom: 6px; color: var(--soluk); font-size: 13px; }
 .sonuc { display: flex; flex-direction: column; gap: 10px; padding: 0; list-style: none; }
 .sonuc li { border-left: 4px solid var(--yanlis); padding-left: 10px; }
 .sonuc li.yazim { border-color: var(--yazim); }
+.sonuc li:has(button) { padding-left: 0; }
+.sonuc button { width: 100%; min-height: 44px; text-align: left; border: 0; background: none; border-radius: 0 8px 8px 0; padding: 6px 10px; }
+.sonuc button:hover { background: var(--ustunde); }
+.sonuc button[aria-current="true"] { background: var(--secili); }
 .sonuc b { display: block; font-size: 16px; }
 .sonuc span { color: var(--soluk); font-size: 13px; }
 .puan { font-size: 40px; font-weight: 700; line-height: 1.1; }

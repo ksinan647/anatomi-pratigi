@@ -123,7 +123,7 @@ async function modelYukle(ad) {
 const veriDokusu = (hari, ag) => hari.get(ag.userData.id)?.doku ?? '';
 
 // ---------- durum ----------
-let model = null, gorunum = 'kesit', secili = null, kip = 'ogren', soru = null, yukleniyor = 0, yuklemeNo = 0;
+let model = null, gorunum = 'kesit', secili = null, kip = 'ogren', soru = null, yukleniyor = 0, yuklemeNo = 0, gosterNo = 0;
 const gizli = new Set();
 let secimGizle = [];                  // listeden seçilen yapının önünü açmak için gizlenenler (veri: yildiz.gizle)
 let soyulan = 0;
@@ -272,7 +272,7 @@ function isaretKonumu(s, y) {
   (s.userData.yuzey ??= V()).fromArray(y.yildiz.nokta);     // örtülme yüzey noktasından ölçülür
 }
 function noktaIsaretiKoy() {
-  const y = !arayuz.sinavda() && secili ? yapiBul(secili) : null;
+  const y = !arayuz.sinavda() && !soru && secili ? yapiBul(secili) : null;
   noktaIsareti.visible = !!(y && y.tur === 'nokta' && y.yildiz);
   if (noktaIsareti.visible) isaretKonumu(noktaIsareti, y);
 }
@@ -325,7 +325,8 @@ function yapiyaUc(y) {
   // Model ortada dursun; ama o açıdan yapı örtülüyorsa bakışı verinin yönüyle tam hizala (nokta ortaya gelir).
   const eksen = n.clone().addScaledVector(yon, merkez.clone().sub(n).dot(yon));
   let hedef;
-  const yariH = uzak * Math.tan(THREE.MathUtils.degToRad(kamera.fov) / 2) * 0.5;   // yıldız kadrajın orta yarısında kalsın
+  const b = alan(), dar = Math.min(0.5, ((b.x1 - b.x0) / b.H) * 0.7);   // telefonda ekran dar: yandan taşmasın
+  const yariH = uzak * Math.tan(THREE.MathUtils.degToRad(kamera.fov) / 2) * dar;   // yıldız kadrajın orta yarısında kalsın
   for (const k of [0.15, 0.35, 0.55, 0.7, 0.85, 1]) {
     hedef = merkez.clone().lerp(eksen, k);
     if (eksen.distanceTo(hedef) <= yariH && !ortulu(hedef.clone().addScaledVector(yon, uzak), n)) break;
@@ -365,7 +366,7 @@ function dokun(px, py) {
     return;
   }
   if (kip === 'ogren') sec(id === secili ? null : id);
-  else { secili = null; gorunurlukUygula(); }
+  else if (!soru) { secili = null; gorunurlukUygula(); }   // sonuçtan açılan yanlış ekranda kalsın
 }
 
 tuval.addEventListener('keydown', (e) => {
@@ -500,14 +501,17 @@ const arayuz = arayuzKur({
     $('#gorunum').hidden = true;
     $('#modelAlt').hidden = true;     // sınavda hiçbir yapı adı ipucu görünmesin
   },
-  async soruGoster(ad, id) {
-    yildiz.visible = false; boya();
+  /** incele: sınav bitti, sonuç listesinden açıldı; yapı ayrıca vurgulanır. */
+  async soruGoster(ad, id, incele = false) {
+    const no = ++gosterNo;
+    soru = secili = null; yildiz.visible = false; gorunurlukUygula();
     const fy = fotoBul(id);
     if (fy) { soru = null; await fotoAc(fy); return; }
     fotoKapat();
     const y0 = (await modelVerisi(ad)).yapilar.find((y) => y.id === id);
-    if (!(await modelSec(ad, y0.yildiz.gorunum))) return;
+    if (no !== gosterNo || !(await modelSec(ad, y0.yildiz.gorunum)) || no !== gosterNo) return;
     soru = yapiBul(id);
+    if (incele) { secili = id; secimGizle = soru.yildiz.gizle ?? []; }
     if (y0.yildiz.gorunum && gorunum !== y0.yildiz.gorunum) { gorunum = y0.yildiz.gorunum; }
     gizli.clear(); soyulan = 0;
     gorunurlukUygula();
@@ -522,8 +526,8 @@ const arayuz = arayuzKur({
   yildizaDon() { if (foto.acik) foto.odakla(); else if (soru) yapiyaUc(soru); },
   sinavBitti() {
     uyariYaz(undefined, false); cerceve();
-    fotoKapat();
-    soru = null; yildiz.visible = false; $('#modelAlt').hidden = false;
+    gosterNo++; fotoKapat();
+    soru = secili = null; yildiz.visible = false; $('#modelAlt').hidden = false;
     for (const s of ['#model', '#kaynakAc']) $(s).disabled = false;
     if (model) { gorunurlukUygula(); gorunumDugmeleri(); }
   },
@@ -532,7 +536,7 @@ const arayuz = arayuzKur({
 function kipSec(yeni, filmT) {
   if (kip === yeni && !(yeni === 'ogren' && arayuz.sinavda())) return;
   const onceki = kip;
-  kip = yeni; secili = null;
+  kip = yeni; secili = null; gosterNo++;
   canliKapat(); fotoKapat();
   if (onceki === 'film') { film.kapat(); denetim.enabled = true; }
   for (const [ad, s] of [['ogren', '#kipOgren'], ['sinav', '#kipSinav'], ['film', '#kipFilm']]) $(s).setAttribute('aria-pressed', String(kip === ad));
@@ -577,7 +581,7 @@ const film = filmKur({
     noktaIsareti.material.opacity = 1;
   },
 });
-$('#model').onchange = (e) => { const ad = e.target.value; fotoKapat(); arayuz.ogrenCiz(); $('#model').value = ad; modelSec(ad); };
+$('#model').onchange = (e) => { const ad = e.target.value; gosterNo++; soru = secili = null; yildiz.visible = false; fotoKapat(); arayuz.ogrenCiz(); $('#model').value = ad; modelSec(ad); };
 $('#soy').onclick = () => { soyulan++; secili = null; gorunurlukUygula(); arayuz.ogrenCiz(); };
 $('#geriKoy').onclick = () => { soyulan--; gorunurlukUygula(); arayuz.ogrenCiz(); };
 $('#hepsi').onclick = () => { soyulan = 0; gizli.clear(); gorunurlukUygula(); arayuz.ogrenCiz(); };

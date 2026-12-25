@@ -149,6 +149,11 @@ export function arayuzKur(u) {
     const yanlislar = s.cevaplar.filter((c) => c.sonuc !== 'dogru');
     const metin = yanlisSatirlari(bugun(), s.cevaplar);
     const bilgi = el('p', { class: 'ilerleme', 'aria-live': 'polite' });
+    const goster = (c) => async (e) => {
+      const d = e.currentTarget;
+      for (const b of kutu.querySelectorAll('.sonuc button')) b.setAttribute('aria-current', String(b === d));
+      try { await u.soruGoster(c.model, c.soru.yapi.id, true); } catch (hata) { u.hataGoster(hata); }
+    };
     const kopyala = async () => {
       try { await navigator.clipboard.writeText(metin); bilgi.textContent = 'Panoya kopyalandı.'; }
       catch {
@@ -167,9 +172,10 @@ export function arayuzKur(u) {
       bilgi,
       s.cevaplar.some((c) => c.turEk) ? el('ul', { class: 'sonuc' }, ...s.cevaplar.filter((c) => c.turEk).map((c) => el('li', { class: 'not' },
         el('b', { lang: 'la' }, c.latince), el('span', {}, `Doğru, ama sınavda "${c.turEk}" yaz. Yazdığın: ${c.cevap.trim()}`)))) : null,
-      el('ul', { class: 'sonuc' }, ...yanlislar.map((c) => el('li', { class: c.sonuc },
+      yanlislar.length ? el('p', { class: 'ilerleme' }, 'Bir yanlışa dokun, yerini göstereyim.') : null,
+      el('ul', { class: 'sonuc' }, ...yanlislar.map((c) => el('li', { class: c.sonuc }, el('button', { type: 'button', 'aria-current': 'false', onclick: goster(c) },
         el('b', { lang: 'la' }, c.latince),
-        el('span', {}, `${c.turkce ?? ''} · ${c.sonuc === 'yazim' ? 'yazım hatası' : 'yanlış'} · yazdığın: ${c.cevap.trim() || 'boş'}`)))),
+        el('span', {}, `${c.turkce ?? ''} · ${c.sonuc === 'yazim' ? 'yazım hatası' : 'yanlış'} · yazdığın: ${c.cevap.trim() || 'boş'}`))))),
     );
   }
 

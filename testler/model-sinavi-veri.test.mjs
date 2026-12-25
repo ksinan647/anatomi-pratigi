@@ -6,7 +6,7 @@ import { glbOku } from './lib/glboku.mjs';
 import { bvh, isin } from './lib/isin.mjs';
 
 const V = new URL('../veri/', import.meta.url).pathname;
-const MODELLER = ['bobrek', 'girtlak', 'bas', 'kadinpelvis', 'erkekpelvis', 'perine', 'akciger', 'pankreas', 'govdekas', 'kafatabani', 'kalp', 'retroperiton'];
+const MODELLER = ['bobrek', 'girtlak', 'bas', 'kadinpelvis', 'erkekpelvis', 'perine', 'akciger', 'pankreas', 'govdekas', 'kafatabani', 'kalp', 'retroperiton', 'kemikpelvis'];
 const DOKU = 'kas tendon kemik kikirdak yag deri mukoza mesane bagirsak arter ven sinir beyin beyincik akcak akciger bronsagaci kalpkasi kapak bobrek-korteks bobrek-piramit bobrek-pelvis pankreas karaciger dalak safra bez testis erektil uterus zar dis'.split(' ');
 const M = Object.fromEntries(MODELLER.map((ad) => [ad, { j: JSON.parse(fs.readFileSync(`${V}${ad}.json`)), g: glbOku(`${V}${ad}.glb`), bayt: fs.statSync(`${V}${ad}.glb`).size }]));
 const dugumAdi = (j, id, gor) => (j.gorunumler.length === 1 ? id : `${id}@${gor}`);

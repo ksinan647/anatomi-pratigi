@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Anatomi pratiği: 3B maket sınavı</title>
+<meta name="theme-color" content="#fbfaf8">
+<script>
+(() => { let t = new URLSearchParams(location.search).get('tema');
+  try { t ??= localStorage.getItem('model-sinavi:tema'); } catch { /* depolama yok */ }
+  document.documentElement.dataset.tema = t === 'koyu' || t === 'acik' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'koyu' : 'acik'; })();
+</script>
+<link rel="stylesheet" href="stil.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./kutuphane/three/three.module.js",
+  "three/addons/": "./kutuphane/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="tuval" tabindex="0" aria-label="Üç boyutlu maket. Ok tuşlarıyla döndürülür, artı ve eksi ile yakınlaştırılır."></canvas>
+
+<div id="foto" class="foto" tabindex="0" role="group" aria-label="Maket fotoğrafı. Sürükleyince kayar, artı ve eksi ile yakınlaşır." hidden></div>
+
+<header class="ust">
+  <h1>Anatomi pratiği</h1>
+  <label class="gizli-metin" for="model">Model</label>
+  <select id="model"></select>
+  <div class="parcali" role="group" aria-label="Kip">
+    <button id="kipOgren" type="button" aria-pressed="true">Öğren</button>
+    <button id="kipSinav" type="button" aria-pressed="false">Sınav</button>
+    <button id="kipFilm" type="button" aria-pressed="false">Film</button>
+  </div>
+  <button id="tema" type="button" aria-label="Koyu görünüm" title="Koyu görünüm" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4 8.2 8.2 0 1 0 20 14.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+  <p id="modelAlt"></p>
+  <p id="uyari" role="note" hidden></p>
+</header>
+
+<div class="araclar" role="toolbar" aria-label="Görünüm araçları">
+  <div class="parcali" id="gorunum" role="group" aria-label="Görünüm"></div>
+  <button id="canli" type="button" aria-pressed="false">Canlı</button>
+  <button id="soy" type="button" hidden>Katmanı soy</button>
+  <button id="geriKoy" type="button" hidden>Geri koy</button>
+  <button id="hepsi" type="button" hidden>Hepsini göster</button>
+  <button id="yakin" type="button" aria-label="Yakınlaştır">+</button>
+  <button id="uzak" type="button" aria-label="Uzaklaştır">&minus;</button>
+  <button id="sifirla" type="button">Sıfırla</button>
+</div>
+
+<aside class="panel" id="panel">
+  <section id="ogren" aria-label="Öğren">
+    <div id="kart" class="kart" aria-live="polite"></div>
+    <ul id="liste" class="liste" aria-label="Yapılar"></ul>
+  </section>
+  <section id="sinav" aria-label="Sınav" hidden></section>
+  <button id="kaynakAc" type="button" class="bag">Kaynaklar ve eksikler</button>
+</aside>
+
+<div id="durum" class="durum" role="status">Yükleniyor...</div>
+
+<dialog id="kaynak">
+  <div id="kaynakIcerik"></div>
+  <form method="dialog"><button>Kapat</button></form>
+</dialog>
+
+<script type="module" src="ana.js"></script>
+</body>
+</html>

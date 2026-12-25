@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --import ./testler/three-cozucu.mjs --test testler/*.test.mjs"
+  },
+  "license": "MIT"
+}

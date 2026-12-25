@@ -131,7 +131,11 @@ let soyulan = 0;
 const aglar = (id) => { const p = model?.parcalar.get(id); return p ? [...p.tek, ...p[gorunum]] : []; };
 const yapiBul = (id) => model?.veri.yapilar.find((y) => y.id === id) ?? null;
 const gorunumde = (y) => (y.tur === 'nokta' ? aglar(y.tasiyici).length > 0 || y.yildiz?.gorunum === gorunum : aglar(y.id).length > 0);
-const katmanlar = () => [...new Set(model.veri.yapilar.filter((y) => y.katman > 0 && aglar(y.id).length).map((y) => y.katman))].sort((a, b) => b - a);
+// Pelvis çapları gerçek yapı değil, ölçü çizgisidir: yalnız seçilen ya da sorulan görünür.
+const cizgi = (id) => /^(diameter|conjugata)-/.test(id);
+// Sınavda sorulmaz (kör denetimden geçmedi) ama Öğren'de çalışılır.
+const OGRENDE = new Set(['conjugata-vera', 'dorsum-penis', 'sulcus-glandis', 'glottis']);
+const katmanlar = () => [...new Set(model.veri.yapilar.filter((y) => !cizgi(y.id) && y.katman > 0 && aglar(y.id).length).map((y) => y.katman))].sort((a, b) => b - a);
 
 function gorunurlukUygula() {
   if (!model || kip === 'film') return;
@@ -140,7 +144,7 @@ function gorunurlukUygula() {
   const onAcik = new Set((sinavda ? soru?.yildiz?.gizle : secili ? secimGizle : null) ?? []);
   for (const [id, p] of model.parcalar) {
     const y = yapiBul(id);
-    const acik = !onAcik.has(id) && (sinavda || (!gizli.has(id) && !soyulanlar.has(y?.katman)));
+    const acik = !onAcik.has(id) && (!cizgi(id) || id === (soru?.id ?? secili)) && (sinavda || (!gizli.has(id) && !soyulanlar.has(y?.katman)));
     for (const [g, liste] of Object.entries(p)) for (const a of liste) a.visible = acik && (g === 'tek' || g === gorunum);
   }
   const secim = !sinavda && secili ? (yapiBul(secili)?.tur === 'nokta' ? null : secili) : null;
@@ -298,7 +302,7 @@ function kapanmaBak() {
 
 // ---------- seçme ----------
 function yapiListesi() {
-  return model ? model.veri.yapilar.filter((y) => y.soru !== false && gorunumde(y)) : [];
+  return model ? model.veri.yapilar.filter((y) => (y.soru !== false || OGRENDE.has(y.id)) && gorunumde(y)) : [];
 }
 async function sec(id, ucsun = false) {
   secili = id;

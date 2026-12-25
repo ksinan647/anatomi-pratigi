@@ -1037,7 +1037,7 @@ export function filmKur(x) {
       if (onAcik.has(id)) solma = Math.max(solma, d.vurguK);           // durağın önünü kapatan yapı erir
       if (g0 && g !== 'tek') solma = Math.max(solma, g === g0.eski ? g0.p : 1 - g0.p);
       u.uSolma.value = solma;
-      if (solma > 0.995) a.visible = false;
+      if (solma > 0.995 || (/^(diameter|conjugata)-/.test(id) && id !== d.vurgu)) a.visible = false;   // çap çizgisi yalnız kendi durağında
       u.uSolgun.value = tasiyici && tasiyici !== id ? 0.42 * soluk : 0;
     }
     for (const [id, b] of k.bilgi) {

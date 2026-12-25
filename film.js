@@ -128,6 +128,16 @@ export const TARIFLER = {
     ['vestibulum-laryngis', 'Gırtlak girişiyle yalancı ses kıvrımı arasındaki üst boşluk.'],
     ['cavitas-infraglottica', 'Ses kıvrımlarının altında kalan boşluk.'],
   ] },
+  mide: { latince: 'gaster', canli: 'Mide doldukça iç yüzündeki kıvrımlar yassılaşır.', duraklar: [
+    ['cardia', 'Yemek borusunun mideye açıldığı yeri çevreler.'],
+    ['fundus-gastricus', 'Girişteki çentiğin üstünde kalan kubbe.'],
+    ['corpus-gastricum', 'Kubbenin altındaki geniş gövde.'],
+    ['curvatura-major', 'Hastanın soluna doğru yay çizen uzun kenar.'],
+    ['curvatura-minor', 'Hastanın sağındaki kısa, içbükey kenar.'],
+    ['pars-pylorica', 'Geniş başlayıp çıkışa doğru daralır.'],
+    ['plicae-gastricae', 'Boş midede belirginleşen mukoza katlantıları.'],
+    ['pylorus', 'Buradaki kas halkası onikiparmak bağırsağına geçişi düzenler.'],
+  ] },
   karaciger: { latince: 'hepar', canli: 'Kapı toplardamarı ve karaciğer atardamarı kan getirir. Safra ise kanallarla onikiparmak bağırsağına ulaşır.', duraklar: [
     ['lobus-hepatis-dexter', 'Önden bakınca senin solunda kalan büyük lob.'],
     ['lig-falciforme-hepatis', 'Ön yüzde sağ ve sol lobun sınırını gösteren kıvrım.'],

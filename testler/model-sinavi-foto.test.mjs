@@ -1,4 +1,4 @@
-// Fotoğraf desteği kapalı mı, depoda görsel ya da fotoğraf verisi var mı; yerleşim hesabı; böbrek sınav dışı listesi
+// Fotoğraf desteği kapalı mı, depoda görsel ya da fotoğraf verisi var mı; yerleşim hesabı; böbrek uyarısı
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,11 +20,9 @@ test('görsel dosyası ve fotoğraf verisi yok', () => {
 test('metinlerde base64 görsel yok', () => {
   for (const u of dosyalar()) if (/\.(js|mjs|json|html|css|md)$/.test(u.pathname) && !u.pathname.includes('/testler/')) assert.ok(!/data:image\/[a-z]+;base64|\/9j\/4AAQ|iVBORw0KGgo/.test(fs.readFileSync(u, 'utf8')), u.pathname);
 });
-test('böbrek: uyarı var, sıraya bağlı yapılar sınav dışı ve veride mevcut', () => {
-  assert.match(UYARI.bobrek, /sırası yanlış/);
-  const b = veriler.find((v) => v.model === 'bobrek');
-  assert.deepEqual(SINAVDISI.bobrek, ['a-renalis', 'v-renalis', 'pelvis-renalis']);
-  for (const id of SINAVDISI.bobrek) assert.ok(b.yapilar.some((y) => y.id === id), id);
+test('böbrek: hata uyarısı ve sınav dışı listesi kalktı', () => {
+  assert.deepEqual(UYARI, {});
+  assert.deepEqual(SINAVDISI, {});
 });
 test('konumla: işaret ekranda kalır, büyük fotoğraf kenarda boşluk bırakmaz', () => {
   const resim = { en: 1600, boy: 1200 };

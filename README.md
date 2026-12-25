@@ -2,12 +2,9 @@
 
 **Aç ve kullan:** https://ksinan647.github.io/anatomi-pratigi/
 
-Üç boyutlu maketlerle Latince anatomi adı çalışma sayfası. 11 model: döndür, yakınlaştır, bir yapıya dokun (**Öğren**), yıldızlı yapının adını yaz (**Sınav**), anlatımlı hareketi izle (**Film**). Açık ve koyu görünüm var.
+Üç boyutlu maketlerle Latince anatomi adı çalışma sayfası. 12 model: döndür, yakınlaştır, bir yapıya dokun (**Öğren**), yıldızlı yapının adını yaz (**Sınav**), anlatımlı hareketi izle (**Film**). Açık ve koyu görünüm var.
 
 > **Eğitim amaçlıdır; anatomi uzmanı denetiminden geçmedi.** Ders kitabının, atlasın ya da maketin yerine geçmez.
-
-## Bilinen hata
-Böbrek maketinin hilumunda v. renalis, a. renalis ve pelvis renalis sırası yanlış (pelvis renalis önde görünüyor). Doğrusu önden arkaya v. renalis, a. renalis, pelvis renalis. Sayfa bunu böbrek modelinin yanında yazar ve bu üç yapıyı sınavda sormaz.
 
 Kaynakta olmayan bazı yapılar kodla sade biçimde çizildi ("şematik"); eksikler her modelde "Kaynaklar ve eksikler" altında yazar.
 

@@ -29,7 +29,7 @@ export const TARIFLER = {
   ] },
   bobrek: { latince: 'ren', canli: 'Kan atardamardan korteksteki süzgeçlere gelir; idrar piramit ucundan kalikslere, pelvise, oradan üretere damlar.', duraklar: [
     ['capsula-fibrosa', 'Böbrek dokusunu doğrudan saran ince, sağlam örtü.'],
-    ['a-renalis', 'Hilustan giren atardamar.'],
+    ['a-renalis', 'Hilusta venin arkasında, pelvisin önünde yer alır.'],
     ['cortex-renalis', 'Dışta kalan açık kırmızı kuşak; süzme burada başlar.'],
     ['columnae-renales', 'İki piramidin arasına giren korteks uzantıları.'],
     ['pyramis-renalis', 'Tabanı dışa, tepesi içe bakan koyu koniler.'],
@@ -40,8 +40,24 @@ export const TARIFLER = {
     ['calix-renalis-major', 'Birkaç küçük çanağın birleşmesiyle oluşan büyük çanak.'],
     ['pelvis-renalis', 'Büyük çanakların toplandığı huni; aşağıda üretere geçer.'],
     ['ureter', 'İdrarı mesaneye taşıyan uzun boru.'],
-    ['v-renalis', 'Süzülmüş kanı götüren toplardamar.'],
+    ['v-renalis', 'Hilusun en önündeki damar kanı böbrekten uzaklaştırır.'],
     ['sinus-renalis', 'Kalikslerin, pelvisin ve damarların yerleştiği iç boşluk.'],
+  ] },
+  retroperiton: { latince: 'retroperitoneum', canli: 'Kan karın aortunda aşağı, alt ana toplardamarda kalbe doğru yukarı ilerler.', duraklar: [
+    ['ren-dexter', 'Hastanın sağındaki böbrek, önden bakınca solda ve biraz daha aşağıda.'],
+    ['ren-sinister', 'Sol böbreğin üst ucu sağdakinden daha yukarıda.'],
+    ['glandula-suprarenalis', 'Böbreğin üst ucuna komşu sarı bez.'],
+    ['aorta-abdominalis', 'Omurganın önünden aşağı inen ana atardamar.'],
+    ['truncus-coeliacus', 'Aortun önünden çıkan kısa gövde.'],
+    ['a-mesenterica-superior', 'Çölyak gövdenin altından çıkar ve sol böbrek veninin önüne geçer.'],
+    ['a-renalis', 'Sağdaki dal alt ana toplardamarın arkasından geçer.'],
+    ['v-renalis', 'Sol böbrekten dönen kan aortun önünden geçer.'],
+    ['pelvis-renalis', 'Hilusta damarların arkasındaki huni üretere daralır.'],
+    ['ureter', 'İdrarı böbrek pelvisinden aşağı taşır.'],
+    ['bifurcatio-aortae', 'Aortun dördüncü bel omuru düzeyinde ikiye ayrıldığı yer.'],
+    ['a-iliaca-communis', 'Aorttan ayrılıp aşağı ve dışa yönelen iki daldan biri.'],
+    ['v-iliaca-communis', 'İki yandan gelen venler beşinci bel omuru düzeyinde birleşir.'],
+    ['v-cava-inferior', 'Aortun hastaya göre sağında yükselen büyük toplardamar.'],
   ] },
   akciger: { latince: 'pulmones', canli: 'Soluk alırken diyafram iner, göğüs genişler ve hava bronşlara dolar; verişte yükselir. Dakikada yaklaşık 15 soluk.', duraklar: [
     ['trachea', 'Gırtlaktan aşağı inen, halkalı soluk borusu.'],
@@ -680,20 +696,24 @@ export function canliHazirla(THREE, model) {
     for (let i = 0; i < adet; i++) nokta.geometry.attributes.renk.setXYZ(i, c.r, c.g, c.b);
     grup.add(nokta);
     let hayalet = null;
-    if (m === 'kalp' || m === 'bobrek') { hayalet = hayaletli(THREE, nokta, m === 'bobrek' ? 0.85 : 0.4); grup.add(hayalet); }   // böbrekte borular kapalıdır: iz içeriden belli olmalı
+    if (m === 'kalp' || m === 'bobrek' || m === 'retroperiton') { hayalet = hayaletli(THREE, nokta, m === 'bobrek' ? 0.85 : 0.4); grup.add(hayalet); }   // böbrekte borular kapalıdır: iz içeriden belli olmalı
     yollar.push({ egri, nokta, hayalet, ic: o.hazir?.ic, adet, tur: o.tur ?? 'akis', sure: o.sure ?? 6, sac: o.sac, duraklar: p, adlar });
   };
   if (m === 'kalp') {
     yol(['v-cava-superior:ust', 'atrium-dextrum', 'valva-atrioventricularis-dextra', 'ventriculus-dexter', 'valva-trunci-pulmonalis', 'truncus-pulmonalis:ust'], KIRLI, { tur: 'kalp', adet: 34 });
     yol(['v-cava-inferior:alt', 'atrium-dextrum', 'valva-atrioventricularis-dextra', 'ventriculus-dexter', 'valva-trunci-pulmonalis', 'truncus-pulmonalis:ust'], KIRLI, { tur: 'kalp', adet: 24 });
     yol(['vv-pulmonales', 'atrium-sinistrum', 'valva-atrioventricularis-sinistra', 'ventriculus-sinister', 'valva-aortae', 'arcus-aortae:ust'], TEMIZ, { tur: 'kalp', adet: 48 });
+  } else if (m === 'retroperiton') {
+    const iz = { adet: 26, sure: 5, sac: 0, boy: R * 0.024 };
+    yol([], TEMIZ, { ...iz, hazir: orta(bilgi.get('aorta-abdominalis'), 'y') });
+    yol([], KIRLI, { ...iz, hazir: orta(bilgi.get('v-cava-inferior'), 'y').reverse() });
   } else if (m === 'bobrek') {
     // yollar borunun kendi hacminden bulunur (kaliksler dallıdır, merkez noktaları borudan çıkar)
     const ag = (ids) => ids.flatMap((id) => bilgi.get(id)?.aglar ?? []);
     const idrar = boruYollari(THREE, ag(['calix-renalis-minor', 'calix-renalis-major', 'pelvis-renalis', 'ureter']), ag(['calix-renalis-minor']), 'alt', 3);
     idrar.forEach((nokta, i) => yol([], IDRAR, { hazir: nokta, adet: i ? 22 : 36, sure: 8 + i, boy: R * 0.026, sac: 0 }));
-    const kan = boruYollari(THREE, ag(['a-renalis']), ag(['a-renalis']), 'x', 2, C0);
-    kan.forEach((nokta) => yol([], TEMIZ, { hazir: nokta.reverse(), adet: 14, sure: 4, boy: R * 0.022, sac: 0 }));
+    const kan = boruYollari(THREE, ag(['a-renalis']), ag(['a-renalis']), 'x', 1, C0);
+    kan.forEach((nokta) => yol([], TEMIZ, { hazir: nokta, adet: 14, sure: 4, boy: R * 0.022, sac: 0 }));
   } else if (m === 'akciger') {
     for (const [ana_, lob] of [['bronchus-principalis-dexter', 'lobus-superior-dexter'], ['bronchus-principalis-dexter', 'lobus-medius-dexter'], ['bronchus-principalis-dexter', 'lobus-inferior-dexter'], ['bronchus-principalis-sinister', 'lobus-superior-sinister'], ['bronchus-principalis-sinister', 'lobus-inferior-sinister']]) {
       yol(['trachea:hat', ana_, lob], HAVA, { tur: 'hava', adet: 9 });

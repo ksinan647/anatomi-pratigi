@@ -48,3 +48,28 @@ body.hoca-acik { --panel:clamp(370px,40vw,680px) }
   .ust :is(#modelAlt,#uyari) { order:3 }
   .hoca-acik #modelAlt { display:none }
 }
+
+/* Telefonda araçlar tek satırda kalır. Uzun kartlar listeyi itmez. */
+@media (max-width:760px) {
+  #panel #ogren:not([hidden]) {
+    display:grid;
+    grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows:auto minmax(0, 4fr) minmax(0, 5fr);
+  }
+  #ogren .parcali { flex-wrap:nowrap }
+  #ogren .parcali button, #ogren #atlasAc {
+    min-width:0;
+    padding:4px;
+    margin-block:0;
+    font-size:clamp(12px,3.55vw,15px);
+  }
+  #ogren #kart, #ogren #liste {
+    grid-column:1/-1;
+    min-height:0;
+    max-height:none;
+    overscroll-behavior:contain;
+  }
+  #ogren #kart { padding:6px 12px }
+  #ogren #kart .latince { font-size:18px }
+  #ogren #kart .turkce { font-size:14px }
+}

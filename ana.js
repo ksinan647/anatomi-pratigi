@@ -5,8 +5,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { motorKur, kip as motorKipi, Q } from './motor.js';
 import { malzemeKur } from './malzeme.js';
 import { isikKur } from './isik.js';
+import { organEkle } from './organ-ekleri.js';
 import { atlasKur } from './atlas.js';
-import { listelenebilir, odakKatmani } from './kapsam.js';
+import { listelenebilir, odakKatmani, maketDurumu } from './kapsam.js';
 import { arayuzKur } from './arayuz.js';
 import { fotoKur } from './foto.js';
 import { temaKur } from './tema.js';
@@ -82,10 +83,21 @@ function fotoKapat() {
 async function modelYukle(ad) {
   if (onbellek.has(ad)) return onbellek.get(ad);
   // GLB'yi kendimiz okuyoruz: FileLoader'ın akış sarmalayıcısı yük altında "ERR_ABORTED" diye raporlanabiliyor
-  const [veri, gltf] = await Promise.all([modelVerisi(ad), fetch(`${VERI}/${ad}.glb`, { cache: 'no-cache' }).then(async (y) => {
+  const [kaynak, gltf] = await Promise.all([modelVerisi(ad), fetch(`${VERI}/${ad}.glb`, { cache: 'no-cache' }).then(async (y) => {
     if (!y.ok) throw new Error(`${ad}.glb okunamadı (HTTP ${y.status})`);
     return yukleyici.parseAsync(await y.arrayBuffer(), '');
   })]);
+  // Sınav bankası kaynak JSON'u kullanır. Öğren aynı kayıtları değiştirmez.
+  const veri = structuredClone(kaynak);
+  let perine = null;
+  if (ad === 'kemikpelvis') {
+    try {
+      const yan = await fetch(`${VERI}/perine.glb`, { cache: 'no-cache' });
+      if (!yan.ok) throw new Error(String(yan.status));
+      perine = (await yukleyici.parseAsync(await yan.arrayBuffer(), '')).scene;
+    } catch (e) { console.warn('Pelvis tabanı ek ağı yüklenemedi', e.message); }
+  }
+  organEkle(THREE, veri, gltf.scene, perine);
   const yapiHari = new Map(veri.yapilar.map((y) => [y.id, y]));
   const parcalar = new Map();
   const kok = new THREE.Group();
@@ -100,7 +112,7 @@ async function modelYukle(ad) {
     const merkez = new THREE.Box3().setFromObject(dugum).getCenter(V());
     for (const ag of aglar) {
       const g = ag.geometry;
-      ag.material = malzemeKur(yapi, { kesit: (g.userData.yuz ?? ag.userData.yuz) === 'kesit', ao: !!g.attributes._ao, kenar: !!g.attributes._kenar, merkez });
+      ag.material = malzemeKur(yapiHari.get(ag.userData.dokuKaynak) ?? yapi, { kesit: (g.userData.yuz ?? ag.userData.yuz) === 'kesit', ao: !!g.attributes._ao, kenar: !!g.attributes._kenar, merkez });
       ag.userData.id = id;
       ag.customDepthMaterial = ag.material.userData.derinlik;
       ag.castShadow = (yapi.saydam ?? 1) >= 1;
@@ -118,7 +130,12 @@ async function modelYukle(ad) {
     const m = kutu.getCenter(V());
     kok.traverse((o) => { if (o.isMesh && veriDokusu(yapiHari, o).startsWith('bobrek-')) o.material.userData.u.uMerkez.value.copy(m); });
   }
-  const model = { veri, kok, parcalar };
+  const asil = new Map();
+  for (const [id, p] of parcalar) {
+    const gorunumler = Object.entries(p).map(([ad, liste]) => [ad, liste.filter(a => !a.userData.ek)]);
+    if (gorunumler.some(([, liste]) => liste.length)) asil.set(id, Object.fromEntries(gorunumler));
+  }
+  const model = { veri, kok, parcalar, durum: maketDurumu(veri, parcalar), filmModeli: { veri: kaynak, kok, parcalar: asil } };
   onbellek.set(ad, model);
   return model;
 }
@@ -150,14 +167,18 @@ function odakKaldir() {
 }
 function gorunurlukUygula() {
   odakKaldir();
-  if (!model || kip === 'film') return;
+  if (!model) return;
+  if (kip === 'film') {
+    model.kok.traverse(a => { if (a.isMesh && a.userData.ek) a.visible = false; });
+    return;
+  }
   const soyulanlar = new Set(katmanlar().slice(0, soyulan));
   const sinavda = arayuz.sinavda();
   const onAcik = new Set((sinavda ? soru?.yildiz?.gizle : secili ? secimGizle : null) ?? []);
   for (const [id, p] of model.parcalar) {
     const y = yapiBul(id);
     const acik = !onAcik.has(id) && (!cizgi(id) || id === (soru?.id ?? secili)) && (sinavda || (!gizli.has(id) && !soyulanlar.has(y?.katman)));
-    for (const [g, liste] of Object.entries(p)) for (const a of liste) a.visible = acik && (g === 'tek' || g === gorunum);
+    for (const [g, liste] of Object.entries(p)) for (const a of liste) a.visible = acik && !(a.userData.eskiDelik && kip === 'ogren') && (!a.userData.ek || (kip === 'ogren' && !sinavda)) && (g === 'tek' || g === gorunum);
   }
   const secilen = !sinavda && secili ? yapiBul(secili) : null;
   // Halka tam konumu, vurgu da üzerinde bulunduğu dokuyu anlatır.
@@ -183,7 +204,7 @@ function gorunurlukUygula() {
     if (secilen.id === 'foramina-papillaria') noktaIsareti.visible = false;
   }
   if (denetim.maxDistance < Infinity) denetim.minDistance = denetim.maxDistance / 2.6 *
-    (odak && secilen.id === 'foramina-papillaria' ? 0.045 : 0.18);
+    (kip === 'ogren' && secilen?.id === 'foramina-papillaria' ? 0.045 : 0.18);
   renderer.shadowMap.needsUpdate = true;
   boya();
 }
@@ -358,8 +379,9 @@ function yapiyaUc(y) {
   const yon = V().fromArray(y.yildiz.kamera ?? [0, 0, 1]).normalize();
   // bakış yönü verinindir: kameralar kör denetimden sonra tek tek ayarlandı, burada değiştirilmez
   const tam = sigdirma(yon).uzak;
-  if (detay && kip === 'ogren' && !arayuz.sinavda()) {
-    const uzak = Math.max(denetim.minDistance, tam * (y.id === 'foramina-papillaria' ? 0.072 : 0.28));
+  if ((detay || y.ekAg) && kip === 'ogren' && !arayuz.sinavda()) {
+    const olcek = y.id === 'foramina-papillaria' ? 0.072 : detay ? 0.28 : 0.43;
+    const uzak = Math.max(denetim.minDistance, tam * olcek);
     const goz = n.clone().addScaledVector(yon, uzak);
     // Yalnızca bakışı kapatan yabancı katmanları bu seçim süresince kaldır.
     isin.set(goz, yon.clone().negate());
@@ -403,7 +425,7 @@ function dokun(px, py) {
   let hit = vuruslar[0];
   if (hit?.object.material.userData.dolgu) hit = vuruslar.find((v) => !v.object.material.userData.dolgu && v.distance < hit.distance + 2.5) ?? hit;
   let id = hit?.object.userData.id ?? null;
-  if (hit) {
+  if (hit && !hit.object.userData.ek) {
     const esik = Math.max(0.45, model.veri.yaricap * 0.06);
     let en = esik;
     for (const y of model.veri.yapilar) {
@@ -493,7 +515,9 @@ async function modelSec(ad, istenen) {
     const g = model.veri.gorunumler ?? ['kesit'];
     gorunum = g.includes(istenen) ? istenen : g[0];
     $('#model').value = ad;
-    $('#modelAlt').textContent = model.veri.alt ?? '';
+    const { kaynak, sematik } = model.durum;
+    $('#modelAlt').textContent = [model.veri.alt, kaynak.length && kaynak.length + ' kaynak tabanlı ek',
+      sematik.length && sematik.length + ' şematik ek'].filter(Boolean).join(' · ');
     uyariYaz(ad);
     cerceve();
     gorunurlukUygula(); gorunumDugmeleri(); arayuz.ogrenCiz(); kaynakYaz();
@@ -515,15 +539,18 @@ function uyariYaz(ad = model?.veri.model, sinavda = arayuz.sinavda()) {
 
 function kaynakYaz() {
   const v = model.veri;
+  const { kaynak, sematik, eksik } = model.durum;
   const k = $('#kaynakIcerik');
   const bas = (etiket, metin) => { const e = document.createElement(etiket); e.textContent = metin; return e; };
   const liste = (d) => { const u = document.createElement('ul'); u.append(...d.map((m) => bas('li', m))); return u; };
   k.replaceChildren(
     ...(UYARI[v.model] ? [bas('p', UYARI[v.model])] : []),
-    bas('h2', `${v.ad}: eksikler`),
-    v.eksik?.length ? liste(v.eksik.map((e) => `${e.latince}: ${e.neden}`)) : bas('p', 'Bildirilen eksik yok.'),
+    bas('h2', v.ad),
+    ...(kaynak.length ? [bas('h3', 'Kaynak modelden aktarılan 3B parçalar'), liste(kaynak.map(y => y.latince))] : []),
+    ...(sematik.length ? [bas('h3', 'Şematik 3B ekler ve yüzey ayrıntıları'), liste(sematik.map(y => y.latince))] : []),
+    ...(eksik.length ? [bas('h3', 'Maket dışında kalanlar'), liste(eksik.map(e => e.latince + ' · ' + e.neden))] : []),
     ...(fotolar(v.model).length ? [bas('p', `Fotoğraftan sorulanlar: ${fotolar(v.model).map((y) => y.latince).join(', ')}.`)] : []),
-    bas('p', '"Şematik" yazan yapılar kaynak veride yoktu, kodla sade biçimde çizildi. Bu sayfa ders maketinin yerine geçmez.'),
+    bas('p', 'Şematik ekler yapının biçimini veya yüzey ayrıntısını yaklaşık gösterir. Bu sayfa ders maketinin yerine geçmez.'),
     bas('h2', 'Kaynaklar'),
     liste([...(v.atif ?? []), 'BodyParts3D ve HuBMAP İnsan Referans Atlası (Kristen Browne, Heidi Schlehlein) verileri CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ile kullanılır; kesildi, küçültüldü, yeniden renklendirildi, eksikler şematik çizildi. Ayrıntı: LISANSLAR.md.']),
   );
@@ -547,7 +574,7 @@ window.addEventListener('anatomi:odak', async (e) => {
   kipSec('ogren');
   fotoKapat();
   if (!(await modelSec(ad)) || kip !== 'ogren') return;
-  if (id && fotoBul(id)?.model === ad) {
+  if (id && !yapiBul(id)?.ekAg && fotoBul(id)?.model === ad) {
     secili = null;
     await fotoAc(fotoBul(id));
     gorunurlukUygula(); arayuz.ogrenCiz();
@@ -579,7 +606,17 @@ const arayuz = arayuzKur({
   yapilar: yapiListesi,
   tamKapsam: () => tamKapsam, detay: () => detay,
   detayDegistir, kapsamDegistir,
-  eksik: () => model?.veri.eksik ?? [],
+  eksik: () => model?.durum.eksik ?? [],
+  fotoNotu(fy) {
+    const id = fy.id.replace(/^foto-/, '');
+    const y = yapiBul(id);
+    if (y && fy.model === model.veri.model && model.parcalar.has(id)) {
+      return y.sematik || model.durum.sematik.includes(y)
+        ? 'Maket fotoğrafı · 3B modelde şematik gösterim var.'
+        : 'Maket fotoğrafı · Yapıyı 3B modelde de inceleyebilirsin.';
+    }
+    return 'Maket fotoğrafı · Bu görünüm fotoğraf üzerinden çalışılır.';
+  },
   sec,
   gizliMi: (id) => gizli.has(id),
   gizleDegistir(id) { if (!gizli.delete(id)) gizli.add(id); gorunurlukUygula(); arayuz.ogrenCiz(); },
@@ -593,6 +630,7 @@ const arayuz = arayuzKur({
   hataGoster: (h) => durumYaz(`Sınav açılamadı: ${h.message}`),
   sinavBasladi() {
     secili = null;
+    $('#kaynak').close();
     uyariYaz(undefined, true); cerceve();
     for (const s of ['#model', '#kipOgren', '#kaynakAc']) $(s).disabled = s !== '#kipOgren';
     $('#gorunum').hidden = true;
@@ -646,6 +684,7 @@ function kipSec(yeni, filmT) {
   arayuz.ogrenCiz();
   if (kip === 'film') {
     gizli.clear(); soyulan = 0; denetim.enabled = false; ucus = null; noktaIsareti.visible = false;
+    gorunurlukUygula();
     if (model) film.ac(filmT);
     return;
   }
@@ -672,7 +711,7 @@ $('#canli').onclick = () => {
 };
 const film = filmKur({
   tamKapsam: () => tamKapsam,
-  THREE, renderer, sahne, tuval, azHareket, model: () => model,
+  THREE, renderer, sahne, tuval, azHareket, model: () => model?.filmModeli,
   isik(kamera) { isik.izle(kamera, false); renderer.shadowMap.needsUpdate = true; },   // temas lekesi şerit kenarında kesiliyordu
   halka(y, kamera) {
     noktaIsareti.visible = !!(y && y.tur === 'nokta' && y.yildiz);
@@ -749,6 +788,7 @@ window.__sinav = {
   get soru() { return arayuz.soru(); },
   get cizim() { return cizimSayisi; },
   get yapilar() { return yapiListesi().map((y) => y.id); },
+  get ekler() { return [...new Set(gorunenAglar().filter(a => a.userData.ek).map(a => a.userData.id))]; },
   get gorunenAg() { return gorunenAglar().length; },
   get yildiz() { return yildiz.visible ? { arkada: !!yildiz.userData.arkada, ekran: yildiz.position.clone().project(kamera).toArray() } : null; },
   get bilgi() { return { ...renderer.info.render, programlar: renderer.info.programs?.length }; },

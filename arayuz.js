@@ -51,7 +51,7 @@ export function arayuzKur(u) {
     const fy = u.fotoSecili();
     if (fy) {
       k.append(el('p', { class: 'latince', lang: 'la' }, fy.latince), el('p', { class: 'turkce' }, fy.turkce ?? ''),
-        el('p', { class: 'not' }, `Maket fotoğrafı: üç boyutlu makette yok. ${fy.uyari ?? ''}`),
+        el('p', { class: 'not' }, `${u.fotoNotu(fy)} ${fy.uyari ?? ''}`),
         el('button', { type: 'button', onclick: () => u.fotoSec(null) }, 'Makete dön'));
       return;
     }

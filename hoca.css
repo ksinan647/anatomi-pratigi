@@ -57,7 +57,7 @@ body.hoca-acik { --panel:clamp(370px,40vw,680px) }
     grid-template-rows:auto minmax(0, 4fr) minmax(0, 5fr);
   }
   #ogren .parcali { flex-wrap:nowrap }
-  #ogren .parcali button, #ogren #atlasAc {
+  #ogren .parcali button {
     min-width:0;
     padding:4px;
     margin-block:0;

@@ -6,7 +6,6 @@ import { motorKur, kip as motorKipi, Q } from './motor.js';
 import { malzemeKur } from './malzeme.js';
 import { isikKur } from './isik.js';
 import { organEkle } from './organ-ekleri.js';
-import { atlasKur } from './atlas.js';
 import { listelenebilir, odakKatmani, maketDurumu } from './kapsam.js';
 import { arayuzKur } from './arayuz.js';
 import { fotoKur } from './foto.js';
@@ -155,6 +154,17 @@ const cizgi = (id) => /^(diameter|conjugata)-/.test(id);
 let tamKapsam = Q.get('tam') === '1', detay = Q.get('detay') === '1';
 const katmanlar = () => [...new Set(model.veri.yapilar.filter((y) => !cizgi(y.id) && y.katman > 0 && aglar(y.id).length).map((y) => y.katman))].sort((a, b) => b - a);
 
+// Öğren'de tek piramidin kesit üçgenleri medulla örneğine ayrıldı.
+// Piramit bütünü örneği de içerir. Örneğin kendi vurgusu ise tekildir.
+const piramit = 'pyramis-renalis', ornek = 'medulla-renalis';
+const ornekMi = id => kip === 'ogren' && id === ornek && model?.veri.model === 'bobrek' && model.parcalar.has(ornek);
+const gizliMi = id => gizli.has(id) || (ornekMi(id) && gizli.has(piramit));
+function goster(id) {
+  gizli.delete(id);
+  if (ornekMi(id)) gizli.delete(piramit);
+  if (id === piramit && ornekMi(ornek)) gizli.delete(ornek);
+}
+
 let odak = null;
 function odakKaldir() {
   if (!odak) return;
@@ -177,7 +187,7 @@ function gorunurlukUygula() {
   const onAcik = new Set((sinavda ? soru?.yildiz?.gizle : secili ? secimGizle : null) ?? []);
   for (const [id, p] of model.parcalar) {
     const y = yapiBul(id);
-    const acik = !onAcik.has(id) && (!cizgi(id) || id === (soru?.id ?? secili)) && (sinavda || (!gizli.has(id) && !soyulanlar.has(y?.katman)));
+    const acik = !onAcik.has(id) && !(ornekMi(id) && onAcik.has(piramit)) && (!cizgi(id) || id === (soru?.id ?? secili)) && (sinavda || (!gizliMi(id) && !soyulanlar.has(y?.katman)));
     for (const [g, liste] of Object.entries(p)) for (const a of liste) a.visible = acik && !(a.userData.eskiDelik && kip === 'ogren') && (!a.userData.ek || (kip === 'ogren' && !sinavda)) && (g === 'tek' || g === gorunum);
   }
   const secilen = !sinavda && secili ? yapiBul(secili) : null;
@@ -186,8 +196,9 @@ function gorunurlukUygula() {
   for (const [id, p] of model.parcalar) {
     for (const liste of Object.values(p)) for (const a of liste) {
       const u = a.material.userData.u;
-      u.uVurgu.value = secim === id ? 1 : 0;
-      u.uSolgun.value = secim && secim !== id ? (detay && kip === 'ogren' ? 0.5 : 0.28) : 0;
+      const vurgulu = secim === id || (secim === piramit && ornekMi(id));
+      u.uVurgu.value = vurgulu ? 1 : 0;
+      u.uSolgun.value = secim && !vurgulu ? (detay && kip === 'ogren' ? 0.5 : 0.28) : 0;
     }
   }
   $('#canli').hidden = kip !== 'ogren';
@@ -357,7 +368,7 @@ async function sec(id, ucsun = false) {
   secili = id;
   secimGizle = (ucsun && y?.yildiz?.gizle) || [];
   if (y && ucsun) {
-    gizli.delete(id);
+    goster(id);
     if (y.tasiyici) gizli.delete(y.tasiyici);
     const soyulmus = katmanlar().slice(0, soyulan);
     if (soyulmus.includes(y.katman) || soyulmus.includes(yapiBul(y.tasiyici)?.katman)) soyulan = 0;
@@ -387,7 +398,8 @@ function yapiyaUc(y) {
     isin.set(goz, yon.clone().negate());
     const engeller = isin.intersectObjects(gorunenAglar(), false)
       .filter(v => v.distance < uzak - 0.12 && !v.object.material.transparent)
-      .map(v => v.object.userData.id).filter(id => id !== y.id && id !== y.tasiyici);
+      .map(v => v.object.userData.id).filter(id => id !== y.id && id !== y.tasiyici &&
+        !(ornekMi(id) && y.id === piramit) && !(ornekMi(y.id) && id === piramit));
     if (engeller.length) {
       secimGizle = [...new Set([...secimGizle, ...engeller])];
       gorunurlukUygula();
@@ -549,6 +561,20 @@ function kaynakYaz() {
     ...(kaynak.length ? [bas('h3', 'Kaynak modelden aktarılan 3B parçalar'), liste(kaynak.map(y => y.latince))] : []),
     ...(sematik.length ? [bas('h3', 'Şematik 3B ekler ve yüzey ayrıntıları'), liste(sematik.map(y => y.latince))] : []),
     ...(eksik.length ? [bas('h3', 'Maket dışında kalanlar'), liste(eksik.map(e => e.latince + ' · ' + e.neden))] : []),
+    ...(v.model === 'kafatabani' ? [bas('h3', 'Kafa tabanı geçitleri · Ders notu'), liste([
+      'Foramen spinosum · A. meningea media geçer.',
+      'Foramen jugulare · V. jugularis interna ile IX, X ve XI. kafa sinirleri bu geçitle ilişkilidir.',
+      'Porus acusticus internus · VII ve VIII. kafa sinirleri geçer.',
+    ])] : []),
+    ...(['kemikpelvis', 'kadinpelvis', 'erkekpelvis'].includes(v.model) ? [
+      bas('h3', 'Pubis eklemi · Fotoğraf 9 ve 11'),
+      bas('p', 'Symphysis pubica iki pubis arasındaki eklemdir. Discus interpubicus bu eklemin içindeki disktir. Makette disk ayrı bir seçim hedefi olarak gösterilmez.'),
+    ] : []),
+    ...(v.model === 'govdekas' ? [
+      bas('h3', 'Sağ meme · HuBMAP İnsan Referans Atlası'),
+      bas('p', 'Heidi Schlehlein, 2024. 3D Reference organ for Breast (mammary gland), Female right v1.1. https://doi.org/10.48539/HBM235.CHRK.259 · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/'),
+      bas('p', 'Loblar, ana süt kanalları, süt sinüsleri, areola, meme başı ve areola kabartıları sadeleştirildi ve gövdeye uyarlandı. Kabartıların altındaki bez hacmi gösterilmiyor.'),
+    ] : []),
     ...(fotolar(v.model).length ? [bas('p', `Fotoğraftan sorulanlar: ${fotolar(v.model).map((y) => y.latince).join(', ')}.`)] : []),
     bas('p', 'Şematik ekler yapının biçimini veya yüzey ayrıntısını yaklaşık gösterir. Bu sayfa ders maketinin yerine geçmez.'),
     bas('h2', 'Kaynaklar'),
@@ -618,8 +644,8 @@ const arayuz = arayuzKur({
     return 'Maket fotoğrafı · Bu görünüm fotoğraf üzerinden çalışılır.';
   },
   sec,
-  gizliMi: (id) => gizli.has(id),
-  gizleDegistir(id) { if (!gizli.delete(id)) gizli.add(id); gorunurlukUygula(); arayuz.ogrenCiz(); },
+  gizliMi,
+  gizleDegistir(id) { if (gizliMi(id)) goster(id); else gizli.add(id); gorunurlukUygula(); arayuz.ogrenCiz(); },
   yukleniyor: () => yukleniyor > 0,
   tohum: () => (Q.has('tohum') ? Number(Q.get('tohum')) | 0 : motorKipi.t !== null || motorKipi.demo || Q.has('soru') ? 7 : Date.now() | 0),
   butunVeriler: async () => [...await Promise.all(dizin.map((d) => modelVerisi(d.model))), ...dizin.map((d) => ({ model: d.model, yapilar: fotolar(d.model) }))],
@@ -822,5 +848,4 @@ async function baslat() {
   boya();
   setTimeout(() => { hazir = true; }, 60);
 }
-atlasKur();
 baslat();

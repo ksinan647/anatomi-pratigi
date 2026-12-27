@@ -1,6 +1,6 @@
 /*! Gömülü üç boyutlu ağlar CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
  * BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
- * 4.0, https://doi.org/10.18908/lsdba.nbdc00837-000 — iliak damarlar ve perine.glb kasları.
+ * 4.0, https://doi.org/10.18908/lsdba.nbdc00837-000 — iliak damarlar, perine.glb kasları ve FJ2810 deri profilleri.
  * HuBMAP, Kristen Browne ve Heidi Schlehlein, VH_F_Pelvis v1.3, https://doi.org/10.48539/HBM853.VCFM.778
  * Sağ ilium ve ischium korteksi. Merkezler maketlere taşındı, iliak venler ana damar tarifine uyarlandı.
  * Gömülü yüzeyler 0,001 cm adımlı XYZ int16 ve üçgen uint16 dizileridir. Krista üst sınırdan ayrılır.
@@ -72,11 +72,11 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
     return agirlik ? toplam/agirlik:taban;
   }
   const kaynakNotu={
-    'scrotum':'Deri kesiti BodyParts3D maketinden örneklendi. Açık pencere ve kıvrımlar yaklaşık.',
+    'scrotum':'BodyParts3D deri yüzeyinden örneklendi. Damar çevresindeki geçiş, uyluk sınırı ve duvar kalınlığı yaklaşık.',
     'septum-scroti':'Kese duvarı ile orta kesit arasındaki bölme kısmen açılmış olarak modellendi.',
     'plexus-pampiniformis':'Ana damar yolları BodyParts3D maketinden alındı. Venöz ağın ince dalları yaklaşık.',
     'lig-anococcygeum':'Koksiks ve sfinkter sınırlarına göre lif demetleri yaklaşık modellendi.',
-    'crista-iliaca':'HuBMAP ilium yüzeyinin üst kenarı. Ayrım çizgisi yaklaşık.',
+    'crista-iliaca':'HuBMAP ilium ağının kendi üçgenleri kullanıldı. Üst kenarın sınırı yaklaşık ayrıldı.',
     'lig-umbilicale-medianum':'Mesane tepesi ve karın ön duvarı arasındaki seyir yaklaşık modellendi.',
     'fascia-rectovaginalis':'Kesitte vajina ve bağırsak duvarları arasına uyarlanan yaklaşık bağ dokusu.',
     'mons-pubis':'Maketin deri sınırından uyarlanan yağ kabartısı. Yan genişlik yaklaşık.',
@@ -216,27 +216,69 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
     return;
   }
   if(veri.model==='erkekpelvis'){
-    // BP3D kesitinden ön ve arka deri sınırı. Mediyal pencereyi
-    // duvarın içine döndür, serbest kenarda iç tabakayı göster.
-    const p=[],ao=[],I=[],m=70,n=100;
-    const yol=new T.CatmullRomCurve3([[.08,-15.06,5.43],[.57,-14.95,5.44],[1.27,-14.38,5.33],[1.68,-13.33,5.14],[1.79,-12,4.99],[1.6,-10.63,4.84],[1.36,-9.25,4.67],[1.20,-8.6,4.48]].map(a=>V(...a)));
-    const sinir=[];
+    // FJ2810 deri kabuğunda 37 yükseklik ve 49 yönde ilk kesişim.
+    // Uylukla birleşen kesimde ayrı yüzey yok. Bu aralığı iki yan
+    // sınır arasına bağla. Pencere ve iç duvar öğretim amaçlıdır.
+    const p=[],ao=[],I=[],m=76,n=96,sinir=[];
+    const ara=(a,b,t)=>a+(b-a)*t;
+    const satirlar=deriProfili.map(row=>row.map((r,k)=>{
+      if(r)return r/1000;
+      let l=k,h=k;
+      while(l>0&&!row[l])l--;
+      while(h<row.length-1&&!row[h])h++;
+      return ara(row[l]||row[h],row[h]||row[l],(k-l)/(h-l))/1000;
+    }));
+    // GLB'deki damar ve kas konumlarına dokunmadan iç duvarın
+    // açıklığını denetle. Kesit örnekleri ve ek destek ayrı tutulur.
+    const yukseklik=j=>68.8+6.4*Math.max(0,j-4)/72-83.64-.25*Math.cos(Math.PI*.5*Math.min(1,j/4));
+    const merkez=y=>Math.max(0,Math.min(1,(y+14.64)/5));
+    const temasPayi=Array.from({length:m+1},()=>new Float32Array(n+1));
+    for(const id of ['a-testicularis','v-testicularis','m-cremaster','testis','epididymis','ductus-deferens']){
+      for(const v of noktalar(id)){
+        if(v.y<yukseklik(4)||v.y>yukseklik(m)+.05)continue;
+        const t=merkez(v.y),x=v.x-.93-.28*t,z=v.z-5.512+.79*t;
+        const a=(Math.atan2(z,x)+2*Math.PI)%(2*Math.PI);
+        const k=Math.round(n*(a-1)/(2*Math.PI-2)),j=Math.min(m,Math.round(4+(v.y+14.84)*72/6.4));
+        if(k>=0&&k<=n)temasPayi[j][k]=Math.max(temasPayi[j][k],Math.hypot(x,z)+.17);
+      }
+    }
+    // Yakın çevredeki ölçümleri yumuşakça birleştir. Gerçek kesitin
+    // yalnız iç dokuya çarpan kısımlarını dışarı al, distal ucu kapat.
+    const kabuk=satirlar.flatMap((r,i)=>{
+      const sat=oran=>Array.from({length:n+1},(_,k)=>{
+        const u=k/2,b=Math.min(47,Math.floor(u));
+        const kes=s=>ara(s[b],s[b+1],u-b);
+        return ara(kes(r),kes(satirlar[Math.min(i+1,36)]),oran);
+      });
+      return i===36?[sat(0)]:[sat(0),sat(.5)];
+    });
+    const taban=kabuk.map(r=>r.slice());
+    for(let j=4;j<=m;j++)for(let k=0;k<=n;k++){
+      const r=temasPayi[j][k];
+      if(!r)continue;
+      for(let l=Math.max(4,j-13);l<=Math.min(m,j+13);l++)
+        for(let b=Math.max(0,k-19);b<=Math.min(n,k+19);b++){
+          const pay=r-.006*(l-j)**2-.003*(b-k)**2;
+          taban[l-4][b]=Math.max(taban[l-4][b],pay);
+        }
+    }
+    for(let tur=0;tur<5;tur++){
+      const eski=taban.map(r=>r.slice());
+      for(let i=0;i<taban.length;i++)for(let k=0;k<=n;k++){
+        const r=eski[i], yeni=(r[k]*4+(r[k-1]??r[k])+(r[k+1]??r[k])+
+          (eski[i-1]??r)[k]+(eski[i+1]??r)[k])/8;
+        taban[i][k]=Math.max(temasPayi[i+4][k],kabuk[i][k],yeni);
+      }
+    }
     for(let j=0;j<=m;j++){
-      const t=j/m, {x:r,y,z}=yol.getPoint(t);
-      const arka=zarf('cutis',y,z-r,2.78,5.6,-1),on=zarf('cutis',y,z+r,5.25,7.08,1);
-      const w=.82*Math.min(1,t*5);
-      const z0=z*(1-w)+w*(arka+on)/2,derinlik=1.1*r*(1-w)+w*(on-arka)/2;
+      const yy=yukseklik(j),t=merkez(yy);
       for(let k=0;k<=n;k++){
-        const u=k/n, pay=.95+.09*Math.sin(5*t);
-        const a=pay+(2*Math.PI-2*pay)*u;
-        const plis=Math.sin(19*a+1.8*Math.sin(t*11))+.45*Math.sin(32*a-t*14)+.5*Math.sin(t*74+4*a);
-        const iz=Math.sin(28*t+4*Math.sin(3*a)+2*Math.sin(7*a+3*t));
-        const dalga=.018*plis+.022*iz;
-        const R=r*(1+dalga);
-        const x=.4+Math.cos(a)*R, zz=z0+derinlik*(1+dalga)*Math.sin(a);
-        const yy=y+.018*r*Math.sin(7*a+17*t);
-        p.push(x,yy,zz,x-.085*Math.cos(a),yy+.073*(1-t)**5,zz-.085*Math.sin(a));
-        ao.push(.88+.043*plis+.035*iz,.72+.03*iz);
+        const a=1+(2*Math.PI-2)*k/n;
+        const R=taban[Math.max(0,j-4)][k]*Math.max(.035,Math.sin(Math.PI*.5*Math.min(1,j/4)));
+        const x=.93+.28*t+Math.cos(a)*R, zz=5.512-.79*t+Math.sin(a)*R;
+        const kalinlik=Math.min(.082,.45*R);
+        p.push(x,yy,zz,x-kalinlik*Math.cos(a),yy+.08*Math.max(0,1-j/6),zz-kalinlik*Math.sin(a));
+        ao.push(.9-.1*Math.cos(2*a),.75);
         if(k===n)sinir.push([x,yy,zz]);
         const b=2*(j*(n+1)+k),c=b+2*(n+1);
         if(k<n&&j<m)I.push(b,c,b+2,b+2,c,c+2,b+1,b+3,c+1,b+3,c+3,c+1);
@@ -246,7 +288,7 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
         if(j===m&&k<n)I.push(b,b+1,b+2,b+2,b+1,b+3);
       }
     }
-    kaydet('scrotum','scrotum','erbezi torbası (açılmış)','deri','#c08770',yuzey(p,I,ao),[1.2,-13.7,3.8],[-.68,-.6,.45]);
+    kaydet('scrotum','scrotum','erbezi torbası (açılmış)','deri','#c08770',yuzey(p,I,ao),[1.2,-13.7,3.8],[-.68,-.6,.45],{kaynak:bp+' / FJ2810 deri örnekleri ve yaklaşık ara yüzeyler'});
     const bolme=sinir.filter((a,j)=>j%4===1&&a[1]<-9&&a[1]>-14.87);
     const sent=bolme.map(([x,y,z],i)=>{
       const t=i/(bolme.length-1), genislik=(2.47-x)*Math.min(1,4*t);
@@ -463,6 +505,47 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
     [[1.21,-13.43,.12,.05],[.78,-13.49,.43,.16,.15],[.58,-13.47,1.49,.135,.21],[.73,-13.46,2.37,.14,.21],[.89,-13.47,3.28,.11,.21],[.97,-13.47,4.07,.08,.15],[1.16,-13.56,4.59,.04]],.025,alttan);
 }
 
+// FJ2810, merkez [−1.62+.28t, y, 15.19−.79t] cm. Yarıçaplar
+// 0,001 cm biriminde. Sıfır, ayrı deri sınırı saptanmayan yönü belirtir.
+const deriProfili = [
+  [491,495,503,516,534,559,583,609,631,656,688,714,730,748,751,755,761,766,770,774,773,773,776,780,781,781,774,771,768,757,749,736,722,710,692,680,666,656,651,649,647,644,640,642,641,642,648,653,653],
+  [419,425,432,443,459,480,496,517,544,571,588,605,629,659,677,687,703,698,693,693,696,697,697,701,700,697,696,686,682,683,668,646,629,619,606,589,577,570,567,563,559,554,548,546,549,551,553,560,565],
+  [766,765,769,777,793,804,822,845,877,907,934,961,978,974,972,972,966,957,953,953,958,961,964,966,963,967,977,974,966,948,938,932,922,914,899,889,879,870,865,856,850,846,844,839,840,837,829,828,834],
+  [983,977,980,992,1003,1016,1033,1059,1096,1119,1152,1173,1189,1193,1182,1167,1162,1159,1147,1141,1143,1145,1149,1146,1143,1148,1155,1157,1154,1144,1129,1128,1115,1093,1081,1069,1057,1052,1044,1025,1014,1012,1009,1007,1003,1000,1002,1009,1022],
+  [1168,1157,1154,1159,1171,1187,1208,1231,1263,1291,1321,1346,1347,1350,1343,1336,1319,1311,1299,1291,1289,1286,1284,1284,1286,1280,1285,1295,1285,1283,1286,1290,1284,1262,1246,1219,1200,1191,1171,1154,1146,1136,1130,1125,1128,1125,1122,1129,1145],
+  [1326,1311,1301,1302,1312,1326,1343,1368,1396,1422,1460,1486,1492,1492,1482,1464,1454,1436,1422,1417,1405,1401,1398,1397,1395,1403,1401,1410,1411,1443,1515,0,0,1496,1419,1350,1320,1289,1269,1248,1232,1223,1222,1211,1208,1211,1218,1234,1261],
+  [1460,1437,1426,1426,1436,1442,1453,1471,1497,1527,1562,1594,1607,1602,1597,1578,1561,1546,1533,1507,1493,1487,1481,1479,1474,1476,1484,1513,1625,0,0,0,0,0,0,1588,1441,1379,1345,1319,1304,1293,1278,1273,1279,1291,1301,1321,1353],
+  [1577,1548,1532,1525,1523,1531,1539,1557,1585,1616,1653,1686,1695,1692,1685,1674,1654,1627,1606,1593,1571,1556,1542,1537,1531,1538,1579,1707,0,0,0,0,0,0,0,0,1645,1473,1403,1367,1344,1337,1330,1324,1327,1342,1375,1404,1445],
+  [1676,1642,1611,1598,1594,1596,1605,1618,1644,1678,1713,1751,1766,1768,1764,1749,1724,1698,1674,1655,1631,1609,1596,1585,1582,1604,1678,0,0,0,0,0,0,0,0,0,0,1567,1464,1422,1394,1378,1375,1369,1373,1387,1429,1470,1515],
+  [1752,1704,1672,1656,1646,1645,1650,1666,1691,1722,1760,1794,1820,1821,1819,1805,1779,1751,1726,1699,1676,1649,1633,1619,1618,1652,1822,0,0,0,0,0,0,0,0,0,0,0,1529,1455,1427,1410,1407,1415,1418,1433,1476,1532,1584],
+  [1802,1752,1716,1695,1684,1676,1681,1700,1728,1758,1795,1824,1847,1855,1853,1843,1824,1800,1768,1734,1701,1674,1651,1638,1646,1713,0,0,0,0,0,0,0,0,0,0,0,0,1619,1493,1459,1442,1438,1455,1464,1479,1523,1583,1648],
+  [1840,1789,1752,1725,1710,1705,1709,1722,1748,1780,1812,1841,1866,1871,1875,1867,1849,1820,1789,1748,1716,1687,1661,1648,1668,1774,0,0,0,0,0,0,0,0,0,0,0,0,0,1556,1495,1474,1470,1487,1510,1526,1569,1632,1712],
+  [1871,1809,1767,1743,1730,1720,1724,1735,1754,1784,1815,1840,1862,1873,1877,1871,1853,1826,1794,1751,1712,1680,1661,1652,1702,1850,0,0,0,0,0,0,0,0,0,0,0,0,0,1640,1534,1509,1501,1519,1550,1572,1616,1680,1765],
+  [1882,1822,1780,1755,1736,1727,1724,1734,1753,1776,1803,1827,1843,1849,1858,1858,1831,1815,1776,1734,1696,1664,1643,1648,1714,1925,0,0,0,0,0,0,0,0,0,0,0,0,0,1752,1588,1546,1530,1551,1582,1618,1663,1729,1816],
+  [1896,1834,1788,1757,1735,1723,1721,1730,1740,1762,1781,1797,1817,1817,1813,1812,1802,1776,1743,1701,1664,1630,1609,1624,1704,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1653,1571,1556,1574,1612,1662,1709,1778,1866],
+  [1883,1820,1778,1752,1732,1718,1715,1713,1722,1735,1741,1762,1765,1770,1769,1761,1751,1720,1689,1650,1612,1585,1568,1589,1669,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1708,1605,1582,1596,1634,1690,1750,1818,1906],
+  [1869,1809,1766,1738,1719,1704,1694,1695,1696,1704,1704,1718,1707,1714,1693,1691,1688,1658,1626,1595,1561,1528,1519,1541,1634,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1802,1651,1609,1631,1663,1718,1787,1856,1944],
+  [1851,1790,1746,1719,1704,1684,1671,1669,1667,1658,1667,1662,1646,1649,1627,1618,1612,1589,1562,1529,1498,1476,1460,1490,1572,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1953,1703,1648,1648,1688,1743,1813,1892,1982],
+  [1834,1773,1730,1701,1687,1659,1643,1641,1628,1623,1623,1607,1584,1584,1562,1551,1537,1513,1490,1455,1425,1407,1401,1434,1513,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1745,1680,1664,1708,1764,1826,1902,1995],
+  [1816,1756,1713,1685,1663,1636,1620,1608,1593,1585,1577,1551,1523,1518,1497,1474,1462,1435,1416,1386,1357,1340,1340,1376,1455,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1796,1693,1675,1712,1767,1836,1909,1989],
+  [1798,1739,1696,1666,1638,1613,1594,1571,1557,1539,1531,1496,1469,1453,1420,1398,1392,1360,1342,1316,1289,1277,1285,1318,1396,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1844,1706,1687,1713,1763,1828,1898,1977],
+  [1781,1722,1679,1646,1613,1588,1559,1535,1512,1486,1475,1436,1413,1386,1358,1341,1326,1288,1267,1247,1225,1222,1229,1262,1340,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1848,1709,1686,1698,1747,1812,1880,1965],
+  [1763,1705,1658,1625,1588,1556,1525,1497,1464,1440,1415,1381,1357,1329,1301,1283,1259,1223,1199,1184,1175,1176,1186,1219,1286,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1869,1712,1674,1677,1726,1793,1859,1945],
+  [1745,1684,1637,1602,1558,1524,1491,1448,1416,1397,1358,1323,1301,1270,1242,1226,1192,1158,1151,1146,1135,1135,1145,1180,1241,1429,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1947,1716,1660,1657,1705,1762,1826,1911],
+  [1726,1663,1616,1573,1525,1491,1443,1401,1378,1360,1311,1279,1258,1218,1184,1168,1133,1119,1115,1108,1098,1096,1104,1142,1209,1380,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1720,1644,1646,1683,1731,1793,1874],
+  [1714,1653,1608,1556,1506,1464,1415,1378,1348,1320,1269,1235,1215,1172,1139,1124,1098,1083,1079,1071,1061,1070,1087,1121,1191,1380,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1724,1644,1631,1655,1698,1758,1837],
+  [1715,1651,1593,1546,1498,1442,1388,1346,1317,1280,1230,1194,1168,1130,1107,1093,1073,1056,1049,1046,1045,1053,1070,1104,1173,1417,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1737,1644,1609,1622,1665,1724,1792],
+  [1719,1645,1578,1532,1482,1410,1355,1314,1285,1239,1192,1165,1141,1106,1079,1062,1050,1043,1039,1035,1034,1040,1056,1091,1156,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1747,1627,1584,1592,1631,1689,1748],
+  [1729,1660,1591,1539,1473,1398,1340,1297,1266,1216,1179,1150,1119,1095,1069,1053,1045,1039,1026,1022,1023,1029,1043,1079,1154,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1746,1610,1561,1565,1598,1648,1703],
+  [1741,1672,1607,1553,1480,1405,1347,1303,1260,1206,1166,1128,1100,1082,1062,1047,1041,1025,1014,1014,1014,1016,1031,1070,1159,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1739,1594,1538,1542,1564,1605,1659],
+  [1739,1661,1599,1544,1461,1386,1329,1291,1227,1175,1146,1109,1082,1068,1044,1028,1021,1008,1000,999,992,994,1008,1056,1141,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1741,1591,1529,1534,1550,1585,1638],
+  [1729,1648,1582,1527,1433,1360,1305,1252,1186,1156,1120,1084,1060,1048,1022,1004,997,987,980,974,966,967,982,1020,1112,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1737,1580,1523,1523,1544,1573,1626],
+  [1719,1634,1565,1497,1404,1333,1289,1208,1168,1130,1094,1061,1039,1027,1000,981,973,966,958,949,944,944,957,995,1090,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1751,1572,1517,1507,1531,1566,1613],
+  [1700,1616,1547,1467,1376,1314,1244,1190,1150,1104,1072,1040,1019,1005,978,960,950,945,931,923,921,921,936,974,1064,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1807,1572,1511,1497,1514,1552,1601],
+  [1681,1598,1530,1437,1350,1295,1224,1173,1125,1085,1056,1023,998,982,956,938,928,921,905,897,895,899,914,951,1039,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1590,1511,1489,1498,1535,1587],
+  [1662,1580,1513,1407,1334,1274,1209,1160,1108,1068,1040,1012,984,962,940,926,915,903,889,876,871,875,897,935,1023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1648,1538,1493,1487,1521,1575],
+  [1643,1562,1486,1385,1326,1259,1195,1147,1102,1053,1024,1002,973,951,932,918,898,885,877,864,858,860,882,918,1006,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1629,1552,1527,1541,1589]
+];
 const yuzeyler = {
   'a-iliaca-externa': [
     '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',

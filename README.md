@@ -23,12 +23,12 @@ npm test
 ```
 
 ## Kaynaklar ve lisans
-3B veriler: BodyParts3D (DBCLS) ve HuBMAP İnsan Referans Atlası, CC BY 4.0. Grafik kitaplığı: three.js, MIT. Ayrıntı: [LISANSLAR.md](LISANSLAR.md). Bu depodaki özgün kod [MIT](LICENSE) lisanslıdır; CC BY 4.0 kapsamındaki 3B veriler kendi lisansını korur. Bunlara `veri/` klasöründeki modeller ve `pelvis-ekleri.js` içine gömülü kaynak yüzeyler dahildir.
+3B veriler: BodyParts3D (DBCLS) ve HuBMAP İnsan Referans Atlası, CC BY 4.0. Grafik kitaplığı: three.js, MIT. Ayrıntı: [LISANSLAR.md](LISANSLAR.md). Bu depodaki özgün kod [MIT](LICENSE) lisanslıdır; CC BY 4.0 kapsamındaki 3B veriler kendi lisansını korur. Bunlara `veri/` klasöründeki modeller ve `pelvis-ekleri.js` ve `doku-ekleri.js` içine gömülü kaynak yüzeyler dahildir.
 
 ## Maket sınavına hazırlık
 
 1. **Tam kapsam** düğmesini Öğren ekranında açın. Seçtiğiniz modelde daha fazla yapıyı listeleyin. Film turu da kaynak modeldeki ek durakları kapsar. Görüntüsü belirsiz yerler puanlı sınava eklenmez.
-2. **Detay** düğmesiyle seçtiğiniz yapıya yaklaşın. Pankreasta ana kanalın, ampullanın ve büyük papillanın yerlerini sırayla karşılaştırın. Böbrekte kesit görünümünü açıp papilla renalis ve foramina papillaria yapılarına yaklaşın. **3B ayrıntı atlası** farklı bölgelerin 11 şematik kesitini ayrıca açar. Bu kesitler öğrenme amaçlıdır ve puanlı sınava girmez.
+2. **Detay** düğmesiyle seçtiğiniz yapıya yaklaşın. Pankreasta ana kanalın, ampullanın ve büyük papillanın yerlerini sırayla karşılaştırın. Böbrekte kesit görünümünü açıp papilla renalis ve foramina papillaria yapılarına yaklaşın. Ek parçaları ana maket üzerinde seçip döndürün. Şematik parçalar puanlı sınava girmez.
 3. **Hoca** ekranında **Fotoğraf ekle** ile aynı maket serisinin özgün `Photo 1.jpg` – `Photo 20.jpg` dosyalarını seçin. İki tekrar 18 ayrı kareye indirgenir. **Bu kareyi sor** veya **Karma tur** ile yıldızlı hedeflerin Latince adını yazın. **Kendini değerlendir** ile yıldızlı ve yıldızsız tüm etiketleri fotoğraf üzerinde çalışın.
 4. **Fotoğraf ve 3B karşılaştırma** için Hoca ekranında bir yapı seçin. Eşleşen hedefe 3B makette de odaklanabilirsiniz. Fotoğrafa yaklaşmak için + düğmesini kullanın. Yeri belirsiz etiketler yıldızlı soru olarak sorulmaz.
 5. **Eksiklerim** altında fotoğraf ve 3B sorularında kaçırdığınız hedeflere geri dönün. İki ayrı günde doğru bildiğiniz yapı listeden çıkar.

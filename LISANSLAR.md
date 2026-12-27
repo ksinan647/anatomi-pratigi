@@ -28,6 +28,12 @@ Lisans: CC BY 4.0. Yapanlar: Kristen Browne, Heidi Schlehlein (böbrek v1.0: Kri
 
 Verideki "HRA v1.3" etiketi HRA yayın sürümüdür; tek tek organ dosyasının sürüm numarası farklı olabilir.
 
+### Sağ meme yüzeyleri
+
+Heidi Schlehlein, HuBMAP, 2024. [3D Reference organ for Breast (mammary gland), Female right v1.1](https://doi.org/10.48539/HBM235.CHRK.259) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+`doku-ekleri.js` içindeki sağ meme lobları, ana süt kanalları, süt sinüsleri, areola, meme başı ve areola kabartıları sadeleştirildi, ölçeklendi ve gövdeye yerleştirildi. Kabartıların altındaki bez hacmi aktarılmadı. Üst verinin alıntı satırında “left” geçiyor. Başlık, [kaynak dosya ve yapı eşlemesi](https://github.com/hubmapconsortium/hra-kg/tree/main/digital-objects/ref-organ/mammary-gland-female-right/v1.1/raw) sağ tarafı gösteriyor.
+
 ## Yapılan değişiklikler (CC BY 4.0 bunun yazılmasını ister)
 Ağlar seçildi, kesildi, küçültüldü ve nicelendi (GLB); kesit kapakları ve ışık kapanması eklendi; yapılar yeniden adlandırılıp kodla renklendirildi; kaynakta olmayan yapılar şematik olarak eklendi; Latince ve Türkçe adlar, soru noktaları yazıldı. Veri sahipleri bu çalışmayı onaylamış ya da denetlemiş değildir. Veriler garantisiz sunulur (CC BY 4.0, bölüm 5).
 

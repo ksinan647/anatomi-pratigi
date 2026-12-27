@@ -167,64 +167,57 @@ function pankreasEkle(T, sahne, bul, ekle) {
   }
 }
 
-// Yalnız makette gerçekten kesilmiş piramit ve papilla yüzlerinden kabartı al.
-// Işınlar modelin dışında kalan hücreleri ayıklar. Çevreye doğru yükseklik sıfırlanır.
-function kesitLifleri(T, aglar, merkez, r, yukseklik, kutup) {
-  const poz = [], ao = [], indis = [], alan = [], n = r > 0.5 ? 72 : 60;
-  // Önce yüzeydeki yakın üçgenleri süz. Mobilde her örnek için bütün böbreği tarama.
-  const ucgenler = [], abc = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
-  for (const ag of aglar) {
-    const g = ag.geometry, sayi = g.index?.count ?? g.attributes.position.count;
-    for (let i = 0; i < sayi; i += 3) {
-      abc.forEach((p, k) => p.fromBufferAttribute(g.attributes.position, g.index?.getX(i+k) ?? i+k)
-        .applyMatrix4(ag.matrixWorld));
-      if (abc.some(p => Math.abs(p.z - merkez.z) > 0.006)) continue;
-      if (['x','y'].some(k => abc.every(p => p[k] < merkez[k]-r) || abc.every(p => p[k] > merkez[k]+r))) continue;
-      ucgenler.push(abc.map(p => p.clone()));
+// HRA kesitinde örnek noktanın düştüğü bağlı piramit yüzünü ayır.
+// İki görünür parça aynı konumları ve boyama verisini, ayrık üçgenleri kullanır.
+// Sınav ve film, bölünmemiş özgün GLB ağını kullanmaya devam eder.
+function medullaKesiti(T, sahne, ag, kayit, ekle) {
+  if (!ag?.geometry.index) return;
+  const g = ag.geometry, indeks = g.index, konum = g.attributes.position;
+  const hedef = new T.Vector3(...kayit.yildiz.nokta);
+  const nokta = new T.Vector3(), kokler = Array.from({ length:konum.count }, (_,i) => i);
+  function kok(i) {
+    while (i !== kokler[i]) {
+      kokler[i] = kokler[kokler[i]];
+      i = kokler[i];
+    }
+    return i;
+  }
+  let enYakin = -1, uzaklik = Infinity;
+  for (let i=0; i<indeks.count; i+=3) {
+    const a = indeks.getX(i), b = indeks.getX(i+1), c = indeks.getX(i+2);
+    kokler[kok(b)] = kok(a);
+    kokler[kok(c)] = kok(a);
+    for (const u of [a,b,c]) {
+      nokta.fromBufferAttribute(konum,u).applyMatrix4(ag.matrixWorld);
+      const uzak = nokta.distanceToSquared(hedef);
+      if (uzak < uzaklik) { uzaklik = uzak; enYakin = u; }
     }
   }
-  const isin = new T.Ray(new T.Vector3(), new T.Vector3(0,0,-1)), hit = new T.Vector3();
-  for (let j=0;j<=n;j++) for (let i=0;i<=n;i++) {
-    const x = (2*i/n-1)*r, y = (2*j/n-1)*r, t = Math.hypot(x,y)/r;
-    const k = alan.length;
-    alan.push(-1);
-    if (t >= 1) continue;
-    isin.origin.set(merkez.x+x, merkez.y+y, merkez.z+0.08);
-    if (!ucgenler.some(([a,b,c]) => isin.intersectTriangle(a,b,c,false,hit))) continue;
-    // Toplayıcı çizgiler ilgili papilla doğrultusunda birbirine yaklaşır.
-    const dx = merkez.x-kutup.x, dy = merkez.y-kutup.y;
-    const mesafe = Math.max(0.1, Math.hypot(dx,dy));
-    const en = (x*dy-y*dx)/mesafe, boy = (x*dx+y*dy)/mesafe;
-    const faz = (en + 0.008*Math.sin(8*boy+3*en))*52/(1+0.37*boy/r);
-    const lif = 0.62*Math.cos(faz)+0.24*Math.sin(2*faz)+0.14*Math.sin(3*faz+boy);
-    const pay = (1-t*t)**2;
-    const h = yukseklik * pay * (0.71 + 0.29*lif);
-    alan[k] = ao.length;
-    poz.push(hit.x,hit.y,hit.z+h+0.0008);
-    ao.push(1-pay*(0.22-0.22*lif));
-    const a = alan[k-n-2], b = alan[k-n-1], c = alan[k-1], d = alan[k];
-    if (a>=0 && b>=0 && c>=0) indis.push(a,b,c,b,d,c);
+  if (enYakin < 0 || uzaklik > 0.04) return;
+  const secilen = kok(enYakin), ornek = [], kalan = [];
+  for (let i=0; i<indeks.count; i+=3) {
+    const a = indeks.getX(i);
+    (kok(a) === secilen ? ornek : kalan).push(a,indeks.getX(i+1),indeks.getX(i+2));
   }
-  if (!indis.length) return null;
-  // Kesit konturunda kabartmayı aşağı indir. Açık bir uç ya da düz duvar kalmaz.
-  for (let k=0;k<alan.length;k++) {
-    const i=alan[k];
-    if (i<0) continue;
-    let uzak=4;
-    for (const adim of [-1,1,n+1,-n-1]) {
-      for (let t=1;t<=3;t++) if (alan[k+adim*t]<0) uzak=Math.min(uzak,t);
-    }
-    const pay=T.MathUtils.smoothstep(uzak,1,4);
-    poz[i*3+2]=T.MathUtils.lerp(merkez.z-0.001,poz[i*3+2],pay);
-    ao[i]=T.MathUtils.lerp(1,ao[i],pay);
+  if (!ornek.length || !kalan.length) return;
+  function parca(sira) {
+    const geometri = new T.BufferGeometry();
+    for (const [ad, veri] of Object.entries(g.attributes)) geometri.setAttribute(ad,veri);
+    geometri.setIndex(sira);
+    geometri.userData = { ...g.userData };
+    const agParcasi = new T.Mesh(geometri);
+    agParcasi.applyMatrix4(ag.matrixWorld);
+    agParcasi.userData = { ek:true, dokuKaynak:'pyramis-renalis' };
+    return agParcasi;
   }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(poz,3));
-  g.setAttribute('_ao',new T.Float32BufferAttribute(ao,1));
-  g.setIndex(indis);
-  g.computeVertexNormals();
-  g.userData.yuz = 'kesit';
-  return new T.Mesh(g);
+  const diger = parca(kalan);
+  diger.name = 'pyramis-renalis@kesit';
+  sahne.add(diger);
+  ag.userData.eskiDelik = true;
+  ekle({id:kayit.id,ekNotu:'Vurgulanan alan medullanın bir örneğidir. HRA böbrek kesitindeki tek bir piramidi gösterir. Medulla diğer piramitleri de içerir.'},parca(ornek),'kesit');
+  kayit.doku = 'bobrek-piramit';
+  kayit.sematik = false;
+  kayit.kaynak = 'HuBMAP HRA v1.0 · VHF_renal_pyramid_L · örnek kesit';
 }
 
 function bobrekEkle(T, sahne, bul, ekle) {
@@ -246,18 +239,11 @@ function bobrekEkle(T, sahne, bul, ekle) {
     const y = bul(id);
     y.yildiz = { ...y.yildiz, nokta: [noktalar[0].x, noktalar[0].y, z + 0.029] };
   }
-  const papillalar = aglar('papilla-renalis').flatMap(ag => acikliklar(T, ag)
-    .map(k => k.getCenter(new T.Vector3())));
-  for (const [ad,tasiyici,r,h] of [['medulla-renalis','pyramis-renalis',0.88,0.033],['papilla-renalis','papilla-renalis',0.138,0.018]]) {
-    const merkez = new T.Vector3(...bul(ad).yildiz.nokta);
-    const kutup = ad === 'medulla-renalis' && papillalar.length
-      ? papillalar.sort((a,b)=>a.distanceToSquared(merkez)-b.distanceToSquared(merkez))[0]
-      : new T.Vector3(...bul('pelvis-renalis').yildiz.nokta);
-    const yuz = kesitLifleri(T,aglar(tasiyici),merkez,r,h,kutup);
-    if (!yuz) continue;
-    yuz.userData.dokuKaynak = tasiyici;
-    ekle({id:ad,ekNotu:'Yüzey sınırları HRA böbrek kesitinden alındı. Işınsal doku çizgileri ve kabartı yaklaşık modellendi.'}, yuz, 'kesit');
-  }
+  const papilla = bul('papilla-renalis');
+  papilla.ekAg = papilla.ek = true;
+  papilla.ekNotu = 'Papillalar HuBMAP HRA kadın sol böbrek modelinden alınmıştır. İşaret seçilen papilla kesitini gösterir.';
+  medullaKesiti(T, sahne, aglar('pyramis-renalis').find(a => a.geometry.userData.yuz === 'kesit'),
+    bul('medulla-renalis'), ekle);
 }
 
 // Eski küresel işaretlerin merkezlerini koru, dört ayrı kabarcık yerine

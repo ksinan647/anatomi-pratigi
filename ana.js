@@ -5,10 +5,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { motorKur, kip as motorKipi, Q } from './motor.js';
 import { malzemeKur } from './malzeme.js';
 import { isikKur } from './isik.js';
+import { atlasKur } from './atlas.js';
+import { listelenebilir, odakKatmani } from './kapsam.js';
 import { arayuzKur } from './arayuz.js';
 import { fotoKur } from './foto.js';
 import { temaKur } from './tema.js';
-import { FOTOGRAF, FOTOGRAF_KLASORU, UYARI, UYARI_SINAV } from './ayar.js';
+import { FOTOGRAF, FOTOGRAF_KLASORU, UYARI, UYARI_SINAV, SINAVDISI } from './ayar.js';
 import { filmKur, canliHazirla, canliUygula, canliSifirla, parcacikBoyu, butunGorunum } from './film.js';
 
 const $ = (s) => document.querySelector(s);
@@ -133,11 +135,21 @@ const yapiBul = (id) => model?.veri.yapilar.find((y) => y.id === id) ?? null;
 const gorunumde = (y) => (y.tur === 'nokta' ? aglar(y.tasiyici).length > 0 || y.yildiz?.gorunum === gorunum : aglar(y.id).length > 0);
 // Pelvis çapları gerçek yapı değil, ölçü çizgisidir: yalnız seçilen ya da sorulan görünür.
 const cizgi = (id) => /^(diameter|conjugata)-/.test(id);
-// Sınavda sorulmaz (kör denetimden geçmedi) ama Öğren'de çalışılır.
-const OGRENDE = new Set(['conjugata-vera', 'dorsum-penis', 'sulcus-glandis', 'glottis']);
+let tamKapsam = Q.get('tam') === '1', detay = Q.get('detay') === '1';
 const katmanlar = () => [...new Set(model.veri.yapilar.filter((y) => !cizgi(y.id) && y.katman > 0 && aglar(y.id).length).map((y) => y.katman))].sort((a, b) => b - a);
 
+let odak = null;
+function odakKaldir() {
+  if (!odak) return;
+  sahne.remove(odak);
+  for (const ag of odak.children) {
+    ag.geometry.dispose();
+    ag.material.dispose();
+  }
+  odak = null;
+}
 function gorunurlukUygula() {
+  odakKaldir();
   if (!model || kip === 'film') return;
   const soyulanlar = new Set(katmanlar().slice(0, soyulan));
   const sinavda = arayuz.sinavda();
@@ -147,12 +159,14 @@ function gorunurlukUygula() {
     const acik = !onAcik.has(id) && (!cizgi(id) || id === (soru?.id ?? secili)) && (sinavda || (!gizli.has(id) && !soyulanlar.has(y?.katman)));
     for (const [g, liste] of Object.entries(p)) for (const a of liste) a.visible = acik && (g === 'tek' || g === gorunum);
   }
-  const secim = !sinavda && secili ? (yapiBul(secili)?.tur === 'nokta' ? null : secili) : null;
+  const secilen = !sinavda && secili ? yapiBul(secili) : null;
+  // Halka tam konumu, vurgu da üzerinde bulunduğu dokuyu anlatır.
+  const secim = secilen?.tur === 'nokta' ? (detay && kip === 'ogren' ? secilen.tasiyici : null) : secilen?.id;
   for (const [id, p] of model.parcalar) {
     for (const liste of Object.values(p)) for (const a of liste) {
       const u = a.material.userData.u;
       u.uVurgu.value = secim === id ? 1 : 0;
-      u.uSolgun.value = secim && secim !== id ? 0.28 : 0;
+      u.uSolgun.value = secim && secim !== id ? (detay && kip === 'ogren' ? 0.5 : 0.28) : 0;
     }
   }
   $('#canli').hidden = kip !== 'ogren';
@@ -161,6 +175,15 @@ function gorunurlukUygula() {
   $('#geriKoy').hidden = sinavda || !soyulan;
   $('#hepsi').hidden = sinavda || !(gizli.size || soyulan);
   noktaIsaretiKoy();
+  if (detay && kip === 'ogren' && !soru && !foto.acik && secilen?.yildiz &&
+      aglar(secilen.tasiyici ?? secilen.id).some(a => a.visible)) {
+    odak = odakKatmani(THREE, model, secilen, aglar);
+    odak.visible = !canliAcik;
+    sahne.add(odak);
+    if (secilen.id === 'foramina-papillaria') noktaIsareti.visible = false;
+  }
+  if (denetim.maxDistance < Infinity) denetim.minDistance = denetim.maxDistance / 2.6 *
+    (odak && secilen.id === 'foramina-papillaria' ? 0.045 : 0.18);
   renderer.shadowMap.needsUpdate = true;
   boya();
 }
@@ -169,7 +192,7 @@ function gorunurlukUygula() {
 function alan() {
   // panellerin kapatmadığı bölge (piksel)
   const W = innerWidth, H = innerHeight, ust = document.querySelector('.ust').getBoundingClientRect().bottom + 2;
-  if (W > 760) return { W, H, x0: 0, x1: W - 340, y0: ust, y1: H - 62 };
+  if (W > 760) return { W, H, x0: 0, x1: W - ($('#panel').offsetWidth || 340), y0: ust, y1: H - 62 };
   const p = $('#panel').offsetHeight;
   return { W, H, x0: 0, x1: W, y0: ust, y1: Math.max(200, H - p - 56) };
 }
@@ -277,7 +300,7 @@ function isaretKonumu(s, y) {
 }
 function noktaIsaretiKoy() {
   const y = !arayuz.sinavda() && !soru && secili ? yapiBul(secili) : null;
-  noktaIsareti.visible = !!(y && y.tur === 'nokta' && y.yildiz);
+  noktaIsareti.visible = !!(y && (y.tur === 'nokta' || (detay && kip === 'ogren')) && y.yildiz);
   if (noktaIsareti.visible) isaretKonumu(noktaIsareti, y);
 }
 
@@ -302,19 +325,31 @@ function kapanmaBak() {
 
 // ---------- seçme ----------
 function yapiListesi() {
-  return model ? model.veri.yapilar.filter((y) => (y.soru !== false || OGRENDE.has(y.id)) && gorunumde(y)) : [];
+  return model ? model.veri.yapilar.filter((y) => listelenebilir(y, tamKapsam) && (tamKapsam || gorunumde(y))) : [];
 }
 async function sec(id, ucsun = false) {
-  secili = id;
   const y = id && yapiBul(id);
+  if (id && !y) return;
+  if (ucsun && y?.yildiz?.gorunum && !gorunumde(y) && model.veri.gorunumler?.includes(y.yildiz.gorunum)) {
+    gorunumSec(y.yildiz.gorunum);
+  }
+  secili = id;
   secimGizle = (ucsun && y?.yildiz?.gizle) || [];
   if (y && ucsun) {
     gizli.delete(id);
-    if (katmanlar().slice(0, soyulan).includes(y.katman)) soyulan = 0;
+    if (y.tasiyici) gizli.delete(y.tasiyici);
+    const soyulmus = katmanlar().slice(0, soyulan);
+    if (soyulmus.includes(y.katman) || soyulmus.includes(yapiBul(y.tasiyici)?.katman)) soyulan = 0;
   }
   gorunurlukUygula();
   arayuz.ogrenCiz();
   if (y && ucsun && y.yildiz) yapiyaUc(y);
+  else if (y && ucsun) {
+    // İşareti doğrulanmamış yapılarda yalnızca bölgeyi kadraja getir.
+    const kutu = new THREE.Box3();
+    for (const a of aglar(y.tasiyici ?? y.id)) kutu.expandByObject(a);
+    if (!kutu.isEmpty()) ucur(varsayilanYon(), denetim.minDistance * (detay ? 2 : 3), kutu.getCenter(V()));
+  }
   if (ucsun && id) $('#liste button[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 function yapiyaUc(y) {
@@ -323,6 +358,21 @@ function yapiyaUc(y) {
   const yon = V().fromArray(y.yildiz.kamera ?? [0, 0, 1]).normalize();
   // bakış yönü verinindir: kameralar kör denetimden sonra tek tek ayarlandı, burada değiştirilmez
   const tam = sigdirma(yon).uzak;
+  if (detay && kip === 'ogren' && !arayuz.sinavda()) {
+    const uzak = Math.max(denetim.minDistance, tam * (y.id === 'foramina-papillaria' ? 0.072 : 0.28));
+    const goz = n.clone().addScaledVector(yon, uzak);
+    // Yalnızca bakışı kapatan yabancı katmanları bu seçim süresince kaldır.
+    isin.set(goz, yon.clone().negate());
+    const engeller = isin.intersectObjects(gorunenAglar(), false)
+      .filter(v => v.distance < uzak - 0.12 && !v.object.material.transparent)
+      .map(v => v.object.userData.id).filter(id => id !== y.id && id !== y.tasiyici);
+    if (engeller.length) {
+      secimGizle = [...new Set([...secimGizle, ...engeller])];
+      gorunurlukUygula();
+    }
+    ucur(yon, uzak, n);
+    return;
+  }
   const veriUzak = y.yildiz.uzak ?? model.veri.kamera?.[gorunum]?.uzak ?? 20;
   // yakınlaşır ama bağlam kalır: küçük yapıda en çok 1,6 kat, yoksa yıldız sorulan yapının kendisini örtüyor
   const uzak = THREE.MathUtils.clamp(veriUzak * olcekK, tam * 0.62, tam * 1.1);
@@ -481,11 +531,54 @@ function kaynakYaz() {
 $('#kaynakAc').onclick = () => $('#kaynak').showModal();
 
 // ---------- arayüz bağlantısı ----------
+function kapsamDegistir() {
+  tamKapsam = !tamKapsam;
+  if (secili && !listelenebilir(yapiBul(secili), tamKapsam)) sec(null);
+  else arayuz.ogrenCiz();
+}
+function detayDegistir() {
+  detay = !detay;
+  if (secili) sec(secili, true);
+  else arayuz.ogrenCiz();
+}
+window.addEventListener('anatomi:odak', async (e) => {
+  const { model: ad, id } = e.detail ?? {};
+  if (!dizin.some(d => d.model === ad)) return;
+  kipSec('ogren');
+  fotoKapat();
+  if (!(await modelSec(ad)) || kip !== 'ogren') return;
+  if (id && fotoBul(id)?.model === ad) {
+    secili = null;
+    await fotoAc(fotoBul(id));
+    gorunurlukUygula(); arayuz.ogrenCiz();
+    return;
+  }
+  const y = id && yapiBul(id);
+  if (y && !listelenebilir(y, false)) tamKapsam = true;
+  sec(y?.id ?? null, true);
+});
+window.addEventListener('anatomi:tekrar', async (e) => {
+  const { model: ad, id } = e.detail ?? {};
+  if (!id || !dizin.some(d => d.model === ad) || arayuz.sinavda()) return;
+  try {
+    const y = (await modelVerisi(ad)).yapilar.find(y => y.id === id) ?? fotolar(ad).find(y => y.id === id);
+    if (!y || y.soru === false || !(y.yildiz || y.fotograf) || SINAVDISI[ad]?.includes(id)) {
+      durumYaz('Bu yapı puanlı sınavda yok. Öğren bölümünden inceleyebilirsin.');
+      return;
+    }
+    $('#kipSinav').click();
+    await arayuz.sinavBaslat({ sorular: [{ model: ad, yapi: y }] });
+  } catch (hata) { durumYaz('Tekrar sorusu açılamadı. ' + hata.message); }
+});
 const arayuz = arayuzKur({
+  secimBildir: detail => window.dispatchEvent(new CustomEvent('anatomi:secim', { detail })),
+  cevapBildir: detail => window.dispatchEvent(new CustomEvent('anatomi:cevap', { detail })),
   kip: () => kip,
   model: () => model?.veri.model,
   secili: () => (secili ? yapiBul(secili) : null),
   yapilar: yapiListesi,
+  tamKapsam: () => tamKapsam, detay: () => detay,
+  detayDegistir, kapsamDegistir,
   eksik: () => model?.veri.eksik ?? [],
   sec,
   gizliMi: (id) => gizli.has(id),
@@ -540,6 +633,7 @@ const arayuz = arayuzKur({
 function kipSec(yeni, filmT) {
   if (kip === yeni && !(yeni === 'ogren' && arayuz.sinavda())) return;
   const onceki = kip;
+  odakKaldir();
   kip = yeni; secili = null; gosterNo++;
   canliKapat(); fotoKapat();
   if (onceki === 'film') { film.kapat(); denetim.enabled = true; }
@@ -565,6 +659,7 @@ $('#kipFilm').onclick = () => kipSec('film');
 let canliAcik = false, canliModel = null, canliBas = 0;
 function canliKapat() {
   if (canliModel) { canliSifirla(canliModel); sahne.remove(canliModel.canli.grup); canliModel = null; }
+  if (odak) odak.visible = true;
   canliAcik = false;
   $('#canli').setAttribute('aria-pressed', 'false');
   renderer.shadowMap.needsUpdate = true; boya();
@@ -572,9 +667,11 @@ function canliKapat() {
 $('#canli').onclick = () => {
   if (canliAcik || !model) return canliKapat();
   canliHazirla(THREE, model); canliModel = model; sahne.add(model.canli.grup);
+  if (odak) odak.visible = false;
   canliAcik = true; canliBas = performance.now(); $('#canli').setAttribute('aria-pressed', 'true');
 };
 const film = filmKur({
+  tamKapsam: () => tamKapsam,
   THREE, renderer, sahne, tuval, azHareket, model: () => model,
   isik(kamera) { isik.izle(kamera, false); renderer.shadowMap.needsUpdate = true; },   // temas lekesi şerit kenarında kesiliyordu
   halka(y, kamera) {
@@ -643,6 +740,9 @@ cerceve(); isaretBoyu();
 window.__sinav = {
   get model() { return model?.veri.model ?? null; },
   get gorunum() { return gorunum; },
+  get tamKapsam() { return tamKapsam; },
+  get detay() { return detay; },
+  get detay3B() { return odak?.visible ? odak.children.map(a => a.name) : []; },
   get kip() { return kip; },
   get hazir() { return hazir; },
   get secili() { return secili; },
@@ -682,4 +782,5 @@ async function baslat() {
   boya();
   setTimeout(() => { hazir = true; }, 60);
 }
+atlasKur();
 baslat();

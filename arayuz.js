@@ -1,5 +1,6 @@
 // arayuz.js: paneller. three bilmez; uygulamayla yalnız verilen "u" nesnesi üzerinden konuşur.
 import { denetle, turNotu, soruSec, puan, yanlisSatirlari } from './sinav.js';
+import { ayrinti } from './kapsam.js';
 import { SINAVDISI } from './ayar.js';
 
 const $ = (s) => document.querySelector(s);
@@ -26,6 +27,23 @@ export function arayuzKur(u) {
   const ayar = { kapsam: 'model', adet: '10' };
 
   // ---------- Öğren ----------
+  const kapsam = el('button', { id: 'tamKapsam', type: 'button', onclick: u.kapsamDegistir,
+    title: 'Öğren listesi ve film turunda ek yapıları göster' }, 'Tam kapsam');
+  const detay = el('button', { id: 'detay', type: 'button', onclick: u.detayDegistir,
+    title: 'Seçtiğin yapının işaretine yaklaş' }, 'Detay');
+  $('#ogren').prepend(el('div', { class: 'parcali', role: 'group', 'aria-label': 'Çalışma seçenekleri' }, kapsam, detay));
+  let sonSecim = '';
+  function secimBildir() {
+    kapsam.setAttribute('aria-pressed', String(u.tamKapsam()));
+    detay.setAttribute('aria-pressed', String(u.detay()));
+    const model = u.model();
+    if (u.kip() !== 'ogren' || !model) { sonSecim = ''; return; }
+    const y = u.fotoSecili() ?? u.secili();
+    const key = model + ':' + (y?.id ?? '');
+    if (key === sonSecim) return;
+    sonSecim = key;
+    u.secimBildir({ model, id: y?.id ?? null, latince: y?.latince ?? '', es: y?.es ?? [] });
+  }
   function kart() {
     const k = $('#kart');
     k.replaceChildren();
@@ -39,10 +57,21 @@ export function arayuzKur(u) {
     }
     const y = u.secili();
     if (!y) {
-      k.append(el('p', { class: 'turkce' }, 'Bir yapıya dokun ya da listeden seç.'));
+      k.append(el('p', { class: 'turkce' }, u.detay() ? 'Yakından görmek için listeden bir yapı seç.' : 'Bir yapıya dokun ya da listeden seç.'));
+      if (u.tamKapsam()) k.append(el('p', { class: 'not' }, 'Ek yapılar listede ve filmde. Sınav havuzu değişmez.'));
       return;
     }
     k.append(el('p', { class: 'latince', lang: 'la' }, y.latince), el('p', { class: 'turkce' }, y.turkce ?? ''));
+    if (u.tamKapsam() || u.detay()) {
+      const ipucu = ayrinti(u.model(), y);
+      if (ipucu) k.append(el('p', { class: 'not' }, ipucu));
+      if (u.detay() && y.tur === 'nokta' && y.yildiz) {
+        const tasiyici = u.yapilar().find(z => z.id === y.tasiyici);
+        if (tasiyici) k.append(el('p', { class: 'not' }, 'Halka konumu gösterir. Vurgulanan yapı · ' + tasiyici.latince));
+      }
+    }
+    if (y.soru === false) k.append(el('p', { class: 'not' }, y.yildiz
+      ? '3B sınav dışında. Konumu maketle karşılaştır.' : 'Kesin işaret yok. Yalnızca çevre bölge gösteriliyor.'));
     if (y.sematik) k.append(el('p', { class: 'not' }, 'Şematik: kaynak veride yoktu, sade biçimde çizildi.'));
     if (y.tur !== 'nokta') {
       k.append(el('button', { type: 'button', onclick: () => u.gizleDegistir(y.id) }, u.gizliMi(y.id) ? 'Göster' : 'Gizle'));
@@ -57,7 +86,8 @@ export function arayuzKur(u) {
       l.append(el('li', {}, el('button', {
         type: 'button', lang: 'la', 'aria-current': secili?.id === y.id ? 'true' : 'false',
         class: u.gizliMi(y.id) ? 'gizlenmis' : '', onclick: async () => { if (u.fotoSecili()) await u.fotoSec(null); u.sec(y.id, true); },
-      }, y.latince)));
+      }, y.latince, y.soru === false && u.tamKapsam()
+        ? el('small', { lang: 'tr', style: 'display:block;color:var(--soluk)' }, 'Ek yapı') : null)));
     }
     const fotolar = u.fotolar(), fs = u.fotoSecili();
     if (fotolar.length) {
@@ -122,6 +152,7 @@ export function arayuzKur(u) {
       if (sinav !== s || s.cevaplar.length > s.no || u.yukleniyor()) return;
       const sonuc = denetle(cevap, yapi, s.havuz);
       s.cevaplar.push({ sonuc, cevap, turEk: sonuc === 'dogru' ? turNotu(cevap, yapi) : null, model, latince: yapi.latince, turkce: yapi.turkce, soru: s.sorular[s.no] });
+      u.cevapBildir({ model, id: yapi.id, latince: yapi.latince, sonuc, cevap });
       s.no++;
       if (s.no < s.sorular.length) soruCiz(); else sonucCiz();
     };
@@ -180,7 +211,7 @@ export function arayuzKur(u) {
   }
 
   return {
-    ogrenCiz() { kart(); liste(); },
+    ogrenCiz() { kart(); liste(); secimBildir(); },
     sinavAc: kur,
     sinavKapat() { sinav = null; kutu.replaceChildren(); },
     sinavBaslat: basla,

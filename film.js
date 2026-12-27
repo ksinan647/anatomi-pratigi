@@ -3,6 +3,7 @@
 //   2. organ hareketi ve ışıklı izler (canliHazirla, canliUygula; Öğren'deki "Canlı" düğmesi de bunu kullanır)
 //   3. oynatıcı (filmKur): kamera, açılma, yazılar, denetimler, MP4
 import * as C from './canli.js';
+import { filmDuraklari } from './kapsam.js';
 import { KAYIT, tema } from './tema.js';
 
 // ---------- 1. tarifler ----------
@@ -388,7 +389,7 @@ export function filmOlcusu(plan, harita, noktalar, acikNoktalar, W, H, alan, fov
 }
 
 /** Modelin film planı. veri: veri/<model>.json; agliKimlikler: ağı olan yapı id'leri (verilmezse tür 'ag' olanlar). */
-export function planKur(veri, agliKimlikler) {
+export function planKur(veri, agliKimlikler, tamKapsam = false) {
   const tarif = TARIFLER[veri.model] ?? { latince: veri.ad, canli: null, duraklar: [] };
   const harita = new Map(veri.yapilar.map((y) => [y.id, y]));
   const ag = agliKimlikler ?? new Set(veri.yapilar.filter((y) => y.tur !== 'nokta').map((y) => y.id));
@@ -397,10 +398,10 @@ export function planKur(veri, agliKimlikler) {
   const ana = anaGorunus(veri);
   const def = aciYap(veri.kamera?.[ana]?.yon ?? [0, 0, 1]);
   const atlanan = [], duraklar = [];
-  for (const [id, ipucu] of tarif.duraklar) {
+  for (const [id, ipucu] of filmDuraklari(veri, tarif.duraklar, tamKapsam)) {
     const y = harita.get(id);
     if (!y || !y.yildiz || !(y.tur === 'nokta' ? ag.has(y.tasiyici) : ag.has(id))) { atlanan.push(id); continue; }
-    if (duraklar.length >= 16) continue;
+    if (!tamKapsam && duraklar.length >= 16) continue;
     let k = aciYap(y.yildiz.kamera ?? [0, 0, 1]);
     const uzakAci = Math.abs(aciFarki(k.az, def.az)) > 80 * derece || Math.abs(k.el - def.el) > 60 * derece;
     const govde = veri.model === 'govdekas';
@@ -1218,7 +1219,7 @@ export function filmKur(x) {
     model = yeni;
     const k = canliHazirla(THREE, model);
     sahne.add(k.grup);
-    plan = planKur(model.veri, new Set(k.bilgi.keys()));
+    plan = planKur(model.veri, new Set(k.bilgi.keys()), x.tamKapsam?.());
     olcu = null; T = 0; oAz = oEl = 0; sonBaslik = '';
     cubuk.max = String(plan.sure);
     bolumler.replaceChildren(...plan.bolumler.map((b) => el('li', {}, el('button', { type: 'button', 'data-t': String(b.t), lang: b.latince ? 'la' : 'tr', onclick: () => { T = b.t + (b.latince ? 0 : 0.01); oAz = oEl = 0; kirli = true; dokunuldu(); if (innerWidth <= 760) bolumAc(false); } }, b.ad))));

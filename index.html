@@ -11,6 +11,7 @@
   document.documentElement.dataset.tema = t === 'koyu' || t === 'acik' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'koyu' : 'acik'; })();
 </script>
 <link rel="stylesheet" href="stil.css">
+<link rel="stylesheet" href="hoca.css">
 <script type="importmap">
 { "imports": {
   "three": "./kutuphane/three/three.module.js",
@@ -30,6 +31,7 @@
   <div class="parcali" role="group" aria-label="Kip">
     <button id="kipOgren" type="button" aria-pressed="true">Öğren</button>
     <button id="kipSinav" type="button" aria-pressed="false">Sınav</button>
+    <button id="hocaAc" type="button" aria-pressed="false" aria-controls="hoca">Hoca</button>
     <button id="kipFilm" type="button" aria-pressed="false">Film</button>
   </div>
   <button id="tema" type="button" aria-label="Koyu görünüm" title="Koyu görünüm" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4 8.2 8.2 0 1 0 20 14.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
@@ -49,6 +51,47 @@
 </div>
 
 <aside class="panel" id="panel">
+  <section id="hoca" hidden aria-label="Hoca modu">
+    <div class="h-satir h-bas">
+      <strong>Hoca modu</strong>
+      <button id="hEksikler" type="button" aria-pressed="false">Eksiklerim</button>
+      <button id="hKapat" type="button" aria-label="Hoca modunu kapat">×</button>
+    </div>
+    <div class="h-kaydir">
+      <details id="hAktar">
+        <summary id="hSayac">Fotoğraf ekle</summary>
+        <p>Photo 1.jpg – Photo 20.jpg dosyalarını birlikte seçebilirsin. 11 ve 12 tekrar. Fotoğraflar bu tarayıcıda kalır.</p>
+        <label for="hocaDosya">Maket fotoğrafları</label>
+        <input id="hocaDosya" type="file" multiple accept="image/jpeg,.jpg,.jpeg">
+        <button id="hSil" type="button">Yerel fotoğrafları kaldır</button>
+      </details>
+      <p id="hBilgi" role="status"></p>
+      <div id="hCalis">
+        <select id="hKare" aria-label="Maket fotoğrafı"></select>
+        <div id="hBak" hidden>
+          <canvas id="hGorsel" aria-label="Fotoğraf. Yaklaşınca parmağınla sürükle." role="img"></canvas>
+          <div class="h-satir h-zoom">
+            <button id="hUzak" type="button" aria-label="Fotoğraftan uzaklaş">−</button>
+            <button id="hSigdir" type="button">Sığdır</button>
+            <button id="hYakin" type="button" aria-label="Fotoğrafa yaklaş">+</button>
+            <button id="hBuyut" type="button" aria-pressed="false">Büyüt</button>
+          </div>
+        </div>
+        <div id="hKarsilastir">
+          <div class="h-satir">
+            <button class="h-ana" id="hSinav" type="button">★ Bu kareyi sor</button>
+            <button id="hOz" type="button">Kendini değerlendir</button>
+            <button id="hKarma" type="button">Karma tur</button>
+          </div>
+          <p id="hYapi"></p>
+          <p id="hIpucu"></p>
+          <ul id="hListe" aria-label="Fotoğraftaki yapılar"></ul>
+        </div>
+      </div>
+      <div id="hTur" hidden></div>
+      <div id="hTekrar" hidden></div>
+    </div>
+  </section>
   <section id="ogren" aria-label="Öğren">
     <div id="kart" class="kart" aria-live="polite"></div>
     <ul id="liste" class="liste" aria-label="Yapılar"></ul>
@@ -65,5 +108,6 @@
 </dialog>
 
 <script type="module" src="ana.js"></script>
+<script type="module" src="hoca.js"></script>
 </body>
 </html>

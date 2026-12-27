@@ -18,15 +18,73 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
   const tarif = 'Maket kesiti ve komşu organ sınırlarına göre elde modellenmiş yaklaşık yüzey';
   // Girişi incelemek için dış kıvrımları yalnız seçim süresince kaldır.
   const kivrimlar=['labium-majus-pudendi','labium-minus-pudendi','sulcus-genitofemoralis'];
-  const giris=[...kivrimlar,'vestibulum-vaginae'];
+  // Negatif X tarafından aşağıdan bakıldığında sagittal kesit arkada kalır.
+  // Ağzı incelerken büyük dudak ve destek dokusu görünmeye devam eder.
+  const alttan=[-.22,-1,-.09];
+  const deriKesiti=['cutis','tela-subcutanea'];
+  const agizKesiti=[...deriKesiti,'labium-minus-pudendi','vestibulum-vaginae'];
+  const giris=[...kivrimlar,...deriKesiti,'vestibulum-vaginae'];
   const acilacak={
-    'ostium-vaginae': giris,
-    'ostium-urethrae-externum': giris,
+    'ostium-vaginae': agizKesiti,
+    'ostium-urethrae-externum': agizKesiti,
     'glandula-vestibularis-major': giris,
+    'crista-iliaca':['vertebra-lumbalis','v-cava-inferior'],
+    'plexus-pampiniformis':['septum-scroti'],
+    'lig-anococcygeum':kesit?['tela-pelvica','tela-subcutanea']:[],
+    'fascia-rectovaginalis':['tela-pelvica','tela-subcutanea'],
     'septum-scroti': ['cutis'],
     scrotum: ['cutis','septum-scroti'],
-    'bulbus-vestibuli': [...kivrimlar,'glandula-vestibularis-major'],
-    'vestibulum-vaginae': ['labium-minus-pudendi'],
+    'bulbus-vestibuli': [...deriKesiti,...kivrimlar,'glandula-vestibularis-major'],
+    'vestibulum-vaginae': [...deriKesiti,'labium-minus-pudendi'],
+  };
+  // Dünya uzayında yüzey örnekleri. Yalnız ham GLB'ye ait köşeleri kullan.
+  const ham=new Map();
+  function noktalar(id){
+    if(!ham.has(id)){
+      const liste=[];
+      sahne.getObjectByName(id)?.traverse(o=>{
+        if(!o.isMesh||o.userData.ek)return;
+        const p=o.geometry.attributes.position;
+        for(let j=0;j<p.count;j++) liste.push(V().fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld));
+      });
+      ham.set(id,liste);
+    }
+    return ham.get(id);
+  }
+  function temas(id,a){
+    const hedef=V(...a.slice(0,3));
+    let min=.9, q=hedef;
+    for(const p of noktalar(id)){
+      const d=p.distanceToSquared(hedef);
+      if(d<min){q=p;min=d}
+    }
+    return [...q.toArray(),...a.slice(3)];
+  }
+  // Kesit çevresinin yönlü zarfı. Komşu iki seviyeyi karıştırarak
+  // GLB'nin düzensiz köşe aralıklarının yüzeyde basamak yapmasını önle.
+  function zarf(id,y,taban,alt,ust,isaret){
+    let agirlik=0,toplam=0;
+    for(const p of noktalar(id)){
+      if(Math.abs(y-p.y)>.52||p.z<alt||p.z>ust)continue;
+      const w=Math.exp(-((p.y-y)**2)/.038+isaret*7*(p.z-taban));
+      agirlik+=w;toplam+=w*p.z;
+    }
+    return agirlik ? toplam/agirlik:taban;
+  }
+  const kaynakNotu={
+    'scrotum':'Deri kesiti BodyParts3D maketinden örneklendi. Açık pencere ve kıvrımlar yaklaşık.',
+    'septum-scroti':'Kese duvarı ile orta kesit arasındaki bölme kısmen açılmış olarak modellendi.',
+    'plexus-pampiniformis':'Ana damar yolları BodyParts3D maketinden alındı. Venöz ağın ince dalları yaklaşık.',
+    'lig-anococcygeum':'Koksiks ve sfinkter sınırlarına göre lif demetleri yaklaşık modellendi.',
+    'crista-iliaca':'HuBMAP ilium yüzeyinin üst kenarı. Ayrım çizgisi yaklaşık.',
+    'lig-umbilicale-medianum':'Mesane tepesi ve karın ön duvarı arasındaki seyir yaklaşık modellendi.',
+    'fascia-rectovaginalis':'Kesitte vajina ve bağırsak duvarları arasına uyarlanan yaklaşık bağ dokusu.',
+    'mons-pubis':'Maketin deri sınırından uyarlanan yağ kabartısı. Yan genişlik yaklaşık.',
+    'sulcus-genitofemoralis':'Uyluk bu kesitte bulunmuyor. Dış dudaktaki oluk kenarı yaklaşık modellendi.',
+    'glandula-vestibularis-major':'Giriş arkasındaki bez ve kısa boşaltım kanalı yaklaşık modellendi.',
+    'ostium-vaginae':'Vajina kesitinin alt sınırına uyarlanan yaklaşık mukoza kenarı.',
+    'ostium-urethrae-externum':'Üretra kesitinin alt sınırına uyarlanan yaklaşık mukoza kenarı.',
+    'clitoris':'Pubis koluna göre sağ yarıdaki kök, gövde ve uç yaklaşık modellendi.',
   };
   function kaydet(id, latince, turkce, doku, renk, nesne, hedef, kamera = yan, ayar = {}) {
     // Odak yapının gerçekten bulunan bir köşesi olmalı.
@@ -48,6 +106,7 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
     if (!nokta) return;
     const gorunum = veri.gorunumler[0];
     ekle({id, latince, turkce, doku, renk, kaynak:tarif, sematik:true,
+      ekNotu:ayar.sematik===false?undefined:kaynakNotu[id]??'Yarım kesitteki komşu yapılara göre yaklaşık modellendi.',
       yildiz:{nokta, normal, gizle:acilacak[id]??[], kamera:yon.toArray(), gorunum, uzak: kesit ? 14 : 24}, ...ayar}, nesne, gorunum);
   }
   function yuzey(p, i, ao) {
@@ -60,7 +119,7 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
   }
   // Merkez eğrisi boyunca eliptik enkesit. Satır: x,y,z, en, derinlik.
   // Kıvrımlar duvarın kalınlığını ve gölgeyi birlikte değiştirir.
-  function lif(sira, kip = 0, n = 28) {
+  function lif(sira, kip = 0, n = 28, id = null) {
     const yol = new T.CatmullRomCurve3(sira.map(a=>V(...a.slice(0,3))));
     const kesitler = new T.CatmullRomCurve3(sira.map((a,i)=>V(a[3],a[4]??a[3],i)));
     const p=[], I=[], ao=[], m=8*(sira.length-1);
@@ -73,8 +132,9 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
         const a=2*Math.PI*k/n;
         const kivrim=Math.sin(13*a+2*Math.sin(14*t))+ .56*Math.sin(26*a+10*t)+.45*Math.sin(51*t+4*a);
         const f=1+kip*kivrim*Math.sin(Math.PI*t);
-        const q=c.clone().addScaledVector(en,Math.cos(a)*Math.max(.004,r.x)*f)
-          .addScaledVector(ust,Math.sin(a)*Math.max(.004,r.y)*f);
+        const [ex,ey,buk]=bicim(id,t,a);
+        const q=c.clone().addScaledVector(en,(Math.cos(a)*ex*f+buk)*Math.max(.004,r.x))
+          .addScaledVector(ust,Math.sin(a)*Math.max(.004,r.y)*f*ey);
         p.push(...q.toArray());
         ao.push(Math.min(1,.95+kip*kivrim*.84-.08*Math.cos(2*Math.PI*t)));
         if (j<m) {
@@ -85,6 +145,34 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
     }
     for(let k=1;k<n-1;k++)I.push(0,k+1,k,m*n,m*n+k,m*n+k+1);
     return yuzey(p,I,ao);
+  }
+  // Bağların geniş tutunma uçlarında ayrı lifler yüzeye açılır.
+  function demet(sira){
+    const kat=[lif(sira,.011,32)];
+    for(let j=-3;j<=3;j++){
+      const u=j/4;
+      const ip=sira.map(([x,y,z,r,w],k)=>{
+        const t=k/(sira.length-1), dalga=.015*Math.sin(7*t+j*.4);
+        return [x+u*r+dalga,y,z-w*Math.sqrt(1-u*u),.014+.009*Math.abs(2*t-1)];
+      });
+      kat.push(lif(ip,.008,7));
+    }
+    return grup(...kat);
+  }
+  // Mukoza, yağ yastığı ve erektil doku aynı dairesel enkesiti paylaşmaz.
+  function bicim(id,t,a){
+    const u=Math.cos(a),v=Math.sin(a),k=Math.sin(t*Math.PI);
+    switch(id){
+      case 'labium-majus-pudendi':return [1+.16*v-.08*u,1+.11*u+.07*Math.sin(t*8),.12*k*v];
+      case 'labium-minus-pudendi':return [1-.33*v,1+.075*Math.sin(t*24)+.05*Math.sin(t*43),k*(.37*v+.22*Math.sin(t*16))];
+      case 'mons-pubis':return [1+.14*v,1+.05*Math.cos(5*a+t*8)+.026*Math.sin(8*a-t*11),.08*v];
+      case 'clitoris':return [1+.1*Math.cos(2*a)*k,1+.16*Math.sin(7*t)-.05*u,.04*v];
+      case 'bulbus-vestibuli':return [1+.14*v-.1*u,1+.08*Math.cos(3*a+t*3),.13*v];
+      case 'glandula-vestibularis-major':return [1+.08*Math.sin(5*a+11*t),1+.09*Math.sin(7*a-8*t),.12*v];
+      case 'vestibulum-vaginae':return [1+.25*v,1+.12*Math.cos(5*t),.4*v];
+      case 'sulcus-genitofemoralis':return [1.7, .61+.38*u*u,.2*v];
+      default:return [1,1,0];
+    }
   }
   function tara(id) {
     const [p,i] = yuzeyler[id].map(s=>Uint8Array.from(atob(s), c=>c.charCodeAt(0)).buffer);
@@ -122,39 +210,76 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
   }
   if(veri.model==='perine'||veri.model==='kemikpelvis'){
     const fark=V(-.009,83.753,6.55).sub(V(...veri.kaydirma));
-    const bag=lif([[-.1,-5.43,-5.17,.16,.07],[-.06,-5.9,-5.08,.25,.08],[0,-6.48,-4.94,.27,.11],[0,-7.02,-4.77,.44,.14]],.035);
+    const bag=demet([[-.1,-5.43,-5.17,.18,.07],[-.065,-5.68,-5.13,.22,.065],[-.035,-5.95,-5.12,.24,.08],[0,-6.32,-5,.27,.11],[0,-6.71,-4.88,.39,.13],[0,-7.04,-4.72,.53,.15]]);
     bag.position.copy(fark);
     kaydet('lig-anococcygeum','lig. anococcygeum','anüs ile koksiks arasındaki bağ','tendon','#d9bb96',bag,V(0,-6.34,-5).add(fark).toArray(),[0,-.5,-1],{lif:[0,-1,.22]});
     return;
   }
   if(veri.model==='erkekpelvis'){
-    // Kesenin mediyal duvarında pencere bırak, erbezini ve kordonu göster.
-    const p=[],ao=[],I=[],m=60,n=92;
+    // BP3D kesitinden ön ve arka deri sınırı. Mediyal pencereyi
+    // duvarın içine döndür, serbest kenarda iç tabakayı göster.
+    const p=[],ao=[],I=[],m=70,n=100;
     const yol=new T.CatmullRomCurve3([[.08,-15.06,5.43],[.57,-14.95,5.44],[1.27,-14.38,5.33],[1.68,-13.33,5.14],[1.79,-12,4.99],[1.6,-10.63,4.84],[1.36,-9.25,4.67],[1.20,-8.6,4.48]].map(a=>V(...a)));
+    const sinir=[];
     for(let j=0;j<=m;j++){
       const t=j/m, {x:r,y,z}=yol.getPoint(t);
+      const arka=zarf('cutis',y,z-r,2.78,5.6,-1),on=zarf('cutis',y,z+r,5.25,7.08,1);
+      const w=.82*Math.min(1,t*5);
+      const z0=z*(1-w)+w*(arka+on)/2,derinlik=1.1*r*(1-w)+w*(on-arka)/2;
       for(let k=0;k<=n;k++){
-        const a=.96+4.36*k/n;
+        const u=k/n, pay=.95+.09*Math.sin(5*t);
+        const a=pay+(2*Math.PI-2*pay)*u;
         const plis=Math.sin(19*a+1.8*Math.sin(t*11))+.45*Math.sin(32*a-t*14)+.5*Math.sin(t*74+4*a);
-        const R=r*(1+.019*plis);
-        p.push(.4+Math.cos(a)*R,y+.026*r*Math.sin(7*a+17*t),z+1.1*Math.sin(a)*R);
-        ao.push(.90+.048*plis);
-        if(k<n&&j<m){const b=j*(n+1)+k;I.push(b,b+n+1,b+1,b+1,b+n+1,b+n+2)}
+        const iz=Math.sin(28*t+4*Math.sin(3*a)+2*Math.sin(7*a+3*t));
+        const dalga=.018*plis+.022*iz;
+        const R=r*(1+dalga);
+        const x=.4+Math.cos(a)*R, zz=z0+derinlik*(1+dalga)*Math.sin(a);
+        const yy=y+.018*r*Math.sin(7*a+17*t);
+        p.push(x,yy,zz,x-.085*Math.cos(a),yy+.073*(1-t)**5,zz-.085*Math.sin(a));
+        ao.push(.88+.043*plis+.035*iz,.72+.03*iz);
+        if(k===n)sinir.push([x,yy,zz]);
+        const b=2*(j*(n+1)+k),c=b+2*(n+1);
+        if(k<n&&j<m)I.push(b,c,b+2,b+2,c,c+2,b+1,b+3,c+1,b+3,c+3,c+1);
+        if(j<m&&k===0)I.push(b,b+1,c,c,b+1,c+1);
+        if(j<m&&k===n)I.push(b,c,b+1,c,c+1,b+1);
+        if(j===0&&k<n)I.push(b,b+2,b+1,b+2,b+3,b+1);
+        if(j===m&&k<n)I.push(b,b+1,b+2,b+2,b+1,b+3);
       }
     }
     kaydet('scrotum','scrotum','erbezi torbası (açılmış)','deri','#c08770',yuzey(p,I,ao),[1.2,-13.7,3.8],[-.68,-.6,.45]);
+    const bolme=sinir.filter((a,j)=>j%4===1&&a[1]<-9&&a[1]>-14.87);
+    const sent=bolme.map(([x,y,z],i)=>{
+      const t=i/(bolme.length-1), genislik=(2.47-x)*Math.min(1,4*t);
+      return [x+genislik*.5,y,z+.11*Math.sin(t*4),.05+genislik*.5,.056+.12*Math.sin(Math.PI*t)];
+    });
     kaydet('septum-scroti','septum scroti','torbanın orta bölmesi (kısmi kesit)','zar','#ddad91',
-      lif([[.52,-14.95,5.36,.045,.08],[.91,-14.74,5.12,.07,.27],[1.46,-14.04,4.56,.08,.44],[2.21,-12.8,4.18,.11,.47],[2.40,-11.3,3.82,.11,.44],[2.46,-9.52,3.64,.085,.35],[2.45,-9.06,3.65,.04,.09]],.023),
-      [2.27,-12.35,4.14],yan,{lif:[0,1,-.35],katman:1});
-    const dallar=[];
+      lif(sent,.015,40),[2.27,-12.35,4.14],yan,{lif:[0,1,-.35],katman:1});
+    // Gerçek arter ve ven merkezi çevresinde sarılan, üstte toplardamara
+    // dönen dallar. Kısa çapraz bağlantılar ana dallarla ortak uç paylaşır.
+    function damar(id,y){
+      const b=V();let w=0;
+      for(const p of noktalar(id)){
+        const a=Math.exp(-((p.y-y)**2)/.045);b.addScaledVector(p,a);w+=a;
+      }
+      return b.divideScalar(w);
+    }
+    const dallar=[],yollar=[];
     for(let j=0;j<7;j++){
       const s=[];
-      for(let k=0;k<=14;k++){
-        const t=k/14, a=j*2*Math.PI/7+2.75*Math.sin(t*4+j*.48)+t*6;
-        const f=(1-t)*.35+.11, c=Math.sin(Math.PI*t);
-        s.push([.39+f*Math.cos(a)+.14*c,-11.86+4.06*t,4.56-.22*t+f*1.22*Math.sin(a),.044+.012*Math.sin(a*2)]);
+      for(let k=0;k<=18;k++){
+        const t=k/18, y=-12.1+.32*Math.sin(j)+t*(4.3+.36*Math.cos(j));
+        const merkez=damar('a-testicularis',y).lerp(damar('v-testicularis',y),t**5);
+        const a=j*2*Math.PI/7+1.5*Math.sin(t*5+j*.34)+t*7;
+        const f=(.32-.15*t+ .032*Math.sin(j+11*t))*Math.min(1,6*(1-t));
+        const v=[merkez.x+f*Math.cos(a),y,merkez.z+f*1.3*Math.sin(a),.046+.01*Math.sin(a*2)];
+        s.push(k===0?temas(j%2?'epididymis':'testis',v):v);
       }
-      dallar.push(lif(s,.009,10));
+      yollar.push(s);dallar.push(lif(s,.007,10));
+    }
+    for(let i=0;i<14;i++){
+      const k=3+(i*5)%11,a=yollar[i%7][k],b=yollar[(i+1)%7][k+1];
+      const c=V(...a).lerp(V(...b),.52);c.z+=.06*Math.sin(i);
+      dallar.push(lif([[...a.slice(0,3),.036],[...c.toArray(),.027],[...b.slice(0,3),.039]],.006,8));
     }
     kaydet('plexus-pampiniformis','plexus pampiniformis','testis toplardamar ağı','ven','#416bb4',grup(...dallar),[.79,-10.45,4.55],yan);
     return;
@@ -162,14 +287,23 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
   // Kadın pelvisinin kendi HRA serisi. Üst kenardaki üçgenleri ayır,
   // iki kemik ağı aynı noktada üst üste çizilmesin.
   const ilium=tara('os-ilium'), g=ilium.geometry, P=g.attributes.position;
-  const tepe=[13,14,15.1,15.8,16.1,16.4,16.5,16.5,16.2,15.9,15.4,14.7,13.9,13.1,12.2,11.2,9];
+  // HuBMAP yüzeyinin 2 mm aralıklı gerçek üst zarfını yumuşat.
+  const yigin=Array(84).fill(-Infinity);
+  for(let i=0;i<P.count;i++){
+    const k=Math.round((P.getZ(i)+8)*5);
+    yigin[k]=Math.max(yigin[k],P.getY(i));
+  }
+  const tepe=yigin.map((_,j)=>{
+    const yakin=yigin.slice(Math.max(0,j-2),j+3).filter(Number.isFinite);
+    return yakin.reduce((a,b)=>a+b,0)/Math.max(1,yakin.length);
+  });
   const kemik=[], kenar=[];
   for(let j=0;j<g.index.count;j+=3) {
     const abc=Array.from(g.index.array.subarray(j,j+3));
-    const t=Math.min(15.999,Math.max(0,abc.reduce((s,i)=>s+P.getZ(i)/3,0)-8.908+16));
+    const t=Math.min(82.999,Math.max(0,(abc.reduce((s,i)=>s+P.getZ(i)/3,0)+8)*5));
     const k=Math.floor(t);
-    const y=abc.reduce((s,i)=>s+P.getY(i)/3,0)+9.771;
-    (y>tepe[k]+(t-k)*(tepe[k+1]-tepe[k])-.88 ? kenar:kemik).push(...abc);
+    const y=abc.reduce((s,i)=>s+P.getY(i)/3,0);
+    (y>tepe[k]+(t-k)*(tepe[k+1]-tepe[k])-.76 ? kenar:kemik).push(...abc);
   }
   function parcala(indis){
     const map=new Map(),p=[],n=[];
@@ -191,18 +325,41 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
     {kaynak:ana.kaynak+' / üst kenar yaklaşık ayrıldı'});
   kaydet('os-ischii','os ischii','oturak kemiği','kemik','#e1d1b4',tara('os-ischii'),[-6,-10,-2],[1,-.55,.15],
     {sematik:false,kaynak:hra+' / VH_F_ischium_compact_bone_R'});
-  const bag=(id,ad,tr,sira,yon)=>kaydet(id,ad,tr,'tendon','#e1c7a0',lif(sira,.023),sira[Math.floor(sira.length/2)].slice(0,3),yan,{lif:yon});
+  function bag(id,ad,tr,sira,yon){
+    const on=id==='lig-umbilicale-medianum';
+    sira[0]=temas(on?'vesica-urinaria':'os-coccygis',sira[0]);
+    sira[sira.length-1]=temas(on?'linea-alba':'m-sphincter-ani-externus',sira.at(-1));
+    if(on)for(const a of sira.slice(3,-1)){
+      a[2]=zarf('linea-alba',a[1],a[2],9,14,-1)-.15;
+    }
+    kaydet(id,ad,tr,'tendon','#e1c7a0',demet(sira),sira[Math.floor(sira.length/2)].slice(0,3),yan,{lif:yon});
+  }
   bag('lig-umbilicale-medianum','lig. umbilicale medianum','mesane tepesinden göbeğe uzanan orta bağ',
     [[1.2,-8.97,4.39,.18,.09],[1.31,-8.55,5.76,.15,.11],[1.31,-7.7,7.99,.15,.1],[1.3,-6.12,9.88,.13,.1],[1.31,-3.58,11.05,.11,.11],[1.3,.24,12.06,.12,.11],[1.31,1.36,12.48,.2,.085]],[0,1,.55]);
   bag('lig-anococcygeum','lig. anococcygeum','anüs ile koksiks arasındaki bağ',
     [[1.16,-7.82,-5.56,.19,.095],[1.16,-9.12,-5.06,.21,.12],[1.14,-10.55,-4.52,.27,.11],[1,-12.12,-3.8,.42,.14]],[0,-1,.4]);
+  function fasya(){
+    const s=[];
+    for(let i=0;i<=15;i++){
+      const t=i/15,y=-7.3-5.51*t;
+      const on=zarf('vagina',y,-.16,-1,1,-1);
+      const arka=zarf(y< -10.49?'canalis-analis':'rectum',y,-.58,-2,.6,1);
+      const w=.49+.23*Math.sin(Math.PI*t);
+      s.push([1.397-w,y,(on+arka)*.5,w,Math.max(.03,Math.min(.08,(on-arka)*.21))]);
+    }
+    return lif(s,.01,36);
+  }
   kaydet('fascia-rectovaginalis','fascia rectovaginalis','vajina ile rektum arasındaki bağ dokusu','zar','#f0cdc1',
-    lif([[.69,-7.3,-.56,.49,.045],[.75,-8.45,-.19,.67,.048],[.7,-9.62,-.21,.73,.066],[.76,-10.45,-.43,.68,.061],[.83,-11.63,-.47,.61,.08],[.92,-12.81,-.27,.49,.12]],.028),
+    fasya(),
     [1.46,-10.4,-.4]);
   // Sagittal yüzün sağ yarısı. Mediyal dudaklar ve açıklıklar x=1,388
   // düzlemine, dış kıvrımlar sağ pubis kolunun altına oturur.
   function doku(id,ad,tr,tur,renk,sira,kivrim=.018,kamera=yan,katman=0){
-    kaydet(id,ad,tr,tur,renk,lif(sira,kivrim,36),sira[Math.floor(sira.length/2)].slice(0,3),kamera,{katman});
+    if(id==='mons-pubis'){
+      sira=sira.map(([x,y,z,r,w])=>[x,y,z+.55*(zarf('cutis',y,z+w,7,13,1)-w-z),r,w]);
+    }
+    if(id==='clitoris')sira[0]=temas('os-pubis',sira[0]);
+    kaydet(id,ad,tr,tur,renk,lif(sira,kivrim*.65,48,id),sira[Math.floor(sira.length/2)].slice(0,3),kamera,{katman});
   }
   doku('mons-pubis','mons pubis','pubis önündeki yağ kabartısı','yag','#e1ad62',
     [[.78,-8.52,10.8,.35,.12],[.25,-9.39,10.16,1.2,.95],[-.18,-10.46,9.36,1.66,1.36],[-.29,-11.74,8.44,1.77,1.27],[.04,-12.47,7.09,1.33,.87],[.4,-12.91,5.81,.69,.31]],.033);
@@ -211,9 +368,9 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
   doku('sulcus-genitofemoralis','sulcus genitofemoralis','dış dudak ile uyluk arasındaki oluk sınırı','deri','#b57562',
     [[-1.39,-13.22,6.53,.03],[-1.62,-13.69,5.14,.085],[-1.74,-13.88,3.97,.09],[-1.59,-14.15,2.01,.078],[-1.13,-14.04,.83,.035]],.012,[-.5,-1,0],2);
   doku('bulbus-vestibuli','bulbus vestibuli','vajina girişinin yanındaki erektil doku','erektil','#9c617a',
-    [[.62,-13.02,4.59,.07],[.39,-13.05,3.6,.22,.32],[.07,-12.99,2.34,.34,.58],[-.12,-12.89,1.3,.42,.71],[-.06,-12.84,.62,.29,.48],[.02,-12.93,.36,.07]],.012,[.15,-1,.05]);
+    [[.62,-13.02,4.59,.07],[.39,-13.05,3.6,.22,.32],[.07,-12.99,2.34,.34,.58],[-.12,-12.89,1.3,.42,.71],[-.06,-12.84,.62,.29,.48],[.02,-12.93,.36,.07]],.012,alttan);
   doku('glandula-vestibularis-major','glandula vestibularis major','büyük vestibüler bez (Bartholin)','bez','#d69259',
-    [[.08,-13.01,.31,.04],[.16,-13.19,.34,.26,.29],[.28,-13.39,.42,.31,.28],[.5,-13.48,.56,.1,.08],[.84,-13.51,.67,.04]],.04,[.15,-1,-.27]);
+    [[.08,-13.01,.31,.04],[.16,-13.19,.34,.26,.29],[.28,-13.39,.42,.31,.28],[.5,-13.48,.56,.1,.08],[.84,-13.51,.67,.04]],.04,alttan);
   doku('labium-minus-pudendi','labium minus pudendi','küçük dudak','mukoza','#cd806e',
     [[1.14,-13.58,5.37,.06],[.94,-13.89,4.86,.16,.39],[.76,-13.94,3.94,.15,.54],[.58,-14.03,2.45,.18,.64],[.52,-14.08,1.38,.15,.58],[.74,-13.94,.37,.11,.3],[1.18,-13.66,.04,.03]],.039,[1,-.5,0],1);
   doku('clitoris','clitoris','klitoris','erektil','#b36968',
@@ -243,14 +400,17 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
       const arka=yay((z+1.45)/1.62), on=yay((z-8)/2.32);
       const dis=-2.02+1.83*arka+.96*on;
       const ic=1.388-oyuk;
+      // Yan kökü pubis koluna yaklaştır, mediyal kanal kenarları sabit kalsın.
+      const tutunma=temas('os-pubis',[dis,-12.58,z]);
+      const yukseklik=Math.max(-.32,Math.min(.35,tutunma[1]+12.58));
       for(let k=0;k<=n;k++){
         const t=k/n,x=ic+(dis-ic)*t;
         const kok=Math.sin(Math.PI*t), kenar=Math.pow(t,4);
         const y=-13.18-.13*acilim*(1-t)+.37*arka+.96*on+
-          .55*kenar+(.25+.15*yay((x-.28)/.6))*kok-.25*yay((x+1.02)/.48)+.033*kok*Math.sin(4*z+3*x);
+          (.55+.78*yukseklik)*kenar+(.25+.15*yay((x-.28)/.6))*kok-.25*yay((x+1.02)/.48)+.033*kok*Math.sin(4*z+3*x);
         const dz=.14*kok*Math.sin(.82*z);
         // Dorsal yüzde derinliğe doğru yumuşayan kama.
-        const h=.055+.80*kok+.21*t;
+        const h=.055+.80*kok+.21*t+.09*kok*Math.sin(2.8*z+1.9*x);
         p.push(x,y,z+dz,x,y+h,z+dz);
         ao.push(.83+.09*kok+.045*Math.sin(7*x+3*z),.78);
         const a=2*(j*(n+1)+k), b=a+2, c=a+2*(n+1), d=c+2;
@@ -268,20 +428,39 @@ export function pelvisEkle(T, veri, sahne, ekle, perineSahnesi) {
     }
     return yuzey(p,I,ao);
   }
-  ekle({id:'tela-pelvica'},taban(),'kesit');
+  ekle({id:'tela-pelvica',ekNotu:'Bağ dokusu iki kanal ağzının çevresine yaklaşık uyarlandı.'},taban(),'kesit');
   // Mukozanın açık kenarları kanal lümenini kapatmaz.
   function agiz(id,ad,tr,z,r,w){
-    const s=[];
-    for(let j=0;j<=16;j++){
-      const a=Math.PI*j/16;
-      s.push([1.389-w*Math.sin(a),-13.22-.13*Math.sin(a),z+r*Math.cos(a),.074+.029*Math.sin(a)]);
+    // Açıklığın dudaklarını önce kanal duvarından çıkar, sonra
+    // yarım kesit boyunca geriye döndür. Orta eksene kapak eklenmez.
+    const kanal=id==='ostium-vaginae'?'vagina':'urethra-feminina';
+    const N=72, M=14, p=[], I=[], ao=[];
+    const sinir=noktalar(kanal).filter(q=>q.y < -12.91);
+    for(let j=0;j<=N;j++){
+      const a=Math.PI*j/N, u=Math.sin(a),v=Math.cos(a);
+      const x=1.388-w*u, zz=z+r*v;
+      const giris=V();let agirlik=0;
+      for(const q of sinir){
+        const wt=Math.exp(-((q.x-x)**2+(q.z-zz)**2)/.038);
+        giris.addScaledVector(q,wt);agirlik+=wt;
+      }
+      if(agirlik>0)giris.divideScalar(agirlik);else giris.set(x,-13,zz);
+      for(let k=0;k<=M;k++){
+        const t=k/M,b=(t-.5)*Math.PI;
+        const kivrim=.016*Math.sin(13*a+3*t)*u;
+        const kenar=V(x-u*.095*Math.sin(b),-13.18-.11*u-.16*Math.cos(b)+kivrim,zz+v*.099*Math.sin(b));
+        kenar.lerp(giris,(1-t)**5*.88);
+        p.push(...kenar.toArray());ao.push(.69+.3*Math.cos(b));
+        const h=j*(M+1)+k;
+        if(j<N&&k<M) I.push(h,h+1,h+M+1,h+1,h+M+2,h+M+1);
+      }
     }
-    kaydet(id,ad,tr,'mukoza','#a15351',lif(s,.017,16),s[8].slice(0,3),[.18,-1,.045]);
+    kaydet(id,ad,tr,'mukoza','#a15351',yuzey(p,I,ao),[1.388-w,-13.45,z],alttan);
   }
   agiz('ostium-vaginae','ostium vaginae','vajina açıklığı',...agizlar[0]);
   agiz('ostium-urethrae-externum','ostium urethrae externum','üretranın dış açıklığı',...agizlar[1]);
   doku('vestibulum-vaginae','vestibulum vaginae','vajina girişinin yan mukozası','mukoza','#e39c8c',
-    [[1.21,-13.43,.12,.05],[.78,-13.49,.43,.16,.15],[.58,-13.47,1.49,.135,.21],[.73,-13.46,2.37,.14,.21],[.89,-13.47,3.28,.11,.21],[.97,-13.47,4.07,.08,.15],[1.16,-13.56,4.59,.04]],.025,[1,-1,0]);
+    [[1.21,-13.43,.12,.05],[.78,-13.49,.43,.16,.15],[.58,-13.47,1.49,.135,.21],[.73,-13.46,2.37,.14,.21],[.89,-13.47,3.28,.11,.21],[.97,-13.47,4.07,.08,.15],[1.16,-13.56,4.59,.04]],.025,alttan);
 }
 
 const yuzeyler = {

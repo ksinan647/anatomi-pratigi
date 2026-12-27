@@ -72,7 +72,10 @@ export function arayuzKur(u) {
     }
     if (y.soru === false) k.append(el('p', { class: 'not' }, y.yildiz
       ? '3B sınav dışında. Konumu maketle karşılaştır.' : 'Kesin işaret yok. Yalnızca çevre bölge gösteriliyor.'));
-    if (y.sematik) k.append(el('p', { class: 'not' }, 'Şematik: kaynak veride yoktu, sade biçimde çizildi.'));
+    const kaynakNotu = y.ekNotu || (y.ekAg && y.ek && !y.sematik
+      ? 'Bu parça kaynak anatomi ağından aktarıldı.'
+      : y.sematik || y.ekAg ? 'Şematik gösterim. Biçim ve sınırlar yaklaşık modellendi.' : '');
+    if (kaynakNotu) k.append(el('p', { class: 'not' }, kaynakNotu));
     if (y.tur !== 'nokta') {
       k.append(el('button', { type: 'button', onclick: () => u.gizleDegistir(y.id) }, u.gizliMi(y.id) ? 'Göster' : 'Gizle'));
     }

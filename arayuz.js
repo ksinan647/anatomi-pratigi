@@ -1,3 +1,5 @@
+import { ilkBakis } from './ilk-bakis.js';
+import { ekSoru } from './ek-sorular.js';
 // arayuz.js: paneller. three bilmez; uygulamayla yalnız verilen "u" nesnesi üzerinden konuşur.
 import { denetle, turNotu, soruSec, puan, yanlisSatirlari } from './sinav.js';
 import { ayrinti } from './kapsam.js';
@@ -24,7 +26,7 @@ const bugun = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 export function arayuzKur(u) {
   let sinav = null;                  // { sorular, no, cevaplar, havuz }
-  const ayar = { kapsam: 'model', adet: '10' };
+  const ayar = { kapsam: 'ilk', adet: '10' };
 
   // ---------- Öğren ----------
   const kapsam = el('button', { id: 'tamKapsam', type: 'button', onclick: u.kapsamDegistir,
@@ -58,7 +60,7 @@ export function arayuzKur(u) {
     const y = u.secili();
     if (!y) {
       k.append(el('p', { class: 'turkce' }, u.detay() ? 'Yakından görmek için listeden bir yapı seç.' : 'Bir yapıya dokun ya da listeden seç.'));
-      if (u.tamKapsam()) k.append(el('p', { class: 'not' }, 'Ek yapılar listede ve filmde. Sınav havuzu değişmez.'));
+      if (u.tamKapsam()) k.append(el('p', { class: 'not' }, 'Yıldızı kontrol edilen ek yapılar sınavda da sorulur.'));
       return;
     }
     k.append(el('p', { class: 'latince', lang: 'la' }, y.latince), el('p', { class: 'turkce' }, y.turkce ?? ''));
@@ -70,7 +72,7 @@ export function arayuzKur(u) {
         if (tasiyici) k.append(el('p', { class: 'not' }, 'Halka konumu gösterir. Vurgulanan yapı · ' + tasiyici.latince));
       }
     }
-    if (y.soru === false) k.append(el('p', { class: 'not' }, y.yildiz
+    if (y.soru === false && !ekSoru(u.model(), y.id)) k.append(el('p', { class: 'not' }, y.yildiz
       ? '3B sınav dışında. Konumu maketle karşılaştır.' : 'Kesin işaret yok. Yalnızca çevre bölge gösteriliyor.'));
     const kaynakNotu = y.ekNotu || (y.ekAg && y.ek && !y.sematik
       ? 'Bu parça kaynak anatomi ağından aktarıldı.'
@@ -116,8 +118,8 @@ export function arayuzKur(u) {
     const gecmis = gecmisOku().slice(0, 4);
     doldur(
       el('h2', {}, 'Pratik sınavı'),
-      el('p', { class: 'ilerleme' }, 'Yıldızlı yapının Latince adını yaz, Enter ile sonrakine geç.'),
-      el('fieldset', {}, el('legend', {}, 'Kapsam'), sec('kapsam', 'model', 'Bu model'), sec('kapsam', 'karisik', 'Bütün modeller'), u.fotoVar() ? sec('kapsam', 'foto', 'Yalnız fotoğraflar') : null),
+      el('p', { class: 'ilerleme' }, 'İlk bakışta belirgin yapıları çalış. Yıldızlı yapının Latince adını yaz. Tüm sorular için Bütün modeller’i seç.'),
+      el('fieldset', {}, el('legend', {}, 'Kapsam'), sec('kapsam', 'ilk', 'İlk bakış · 15 maket'), sec('kapsam', 'model', 'Bu model'), sec('kapsam', 'karisik', 'Bütün modeller'), u.fotoVar() ? sec('kapsam', 'foto', 'Yalnız fotoğraflar') : null),
       el('fieldset', {}, el('legend', {}, 'Soru sayısı'), sec('adet', '10', '10'), sec('adet', '20', '20'), sec('adet', 'hepsi', 'Hepsi')),
       el('button', { type: 'button', class: 'ana', onclick: () => basla() }, 'Sınavı başlat'),
       gecmis.length ? el('div', {}, el('p', { class: 'ilerleme' }, 'Son sınavlar'),
@@ -134,7 +136,9 @@ export function arayuzKur(u) {
       else {
         const adaylar = veriler.filter((v) => ayar.kapsam !== 'model' || v.model === u.model())
           .flatMap((v) => v.yapilar.filter((y) => y.soru !== false && !SINAVDISI[v.model]?.includes(y.id) && (y.fotograf || (y.yildiz && ayar.kapsam !== 'foto'))).map((y) => ({ model: v.model, yapi: y })));
-        secilen = soruSec(adaylar, ayar.adet, u.tohum());
+        secilen = ayar.kapsam === 'ilk' && !ilk
+          ? ilkBakis(adaylar, ayar.adet, u.tohum())
+          : soruSec(adaylar, ayar.adet, u.tohum());
         if (ilk) {
           const bas = adaylar.find((a) => a.model === u.model() && a.yapi.id === ilk);
           if (bas) secilen = [bas, ...secilen.filter((a) => a !== bas)].slice(0, secilen.length);
@@ -151,8 +155,9 @@ export function arayuzKur(u) {
     u.sinavBasladi();
     kart(); liste();
     const giris = el('input', { id: 'cevap', type: 'text', lang: 'la', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'next', 'aria-label': 'Yıldızlı yapının Latince adı' });
+    let hazir = false;
     const gonder = (cevap) => {
-      if (sinav !== s || s.cevaplar.length > s.no || u.yukleniyor()) return;
+      if (!hazir || sinav !== s || s.cevaplar.length > s.no || u.yukleniyor()) return;
       const sonuc = denetle(cevap, yapi, s.havuz);
       s.cevaplar.push({ sonuc, cevap, turEk: sonuc === 'dogru' ? turNotu(cevap, yapi) : null, model, latince: yapi.latince, turkce: yapi.turkce, soru: s.sorular[s.no] });
       u.cevapBildir({ model, id: yapi.id, latince: yapi.latince, sonuc, cevap });
@@ -161,6 +166,7 @@ export function arayuzKur(u) {
     };
     doldur(
       el('p', { class: 'ilerleme', 'aria-live': 'polite' }, `Soru ${s.no + 1} / ${s.sorular.length}`),
+      yapi.ekSoru && yapi.sematik ? el('p', { class: 'ilerleme' }, 'Şematik gösterim · sınırlar yaklaşık.') : null,
       yapi.fotograf ? el('p', { class: 'ilerleme' }, yapi.ipucu ?? 'Maket fotoğrafı: çizginin ucundaki yapıyı yaz.') : null,
       el('form', { onsubmit: (e) => { e.preventDefault(); if (giris.value.trim()) gonder(giris.value); } },
         giris,
@@ -171,7 +177,20 @@ export function arayuzKur(u) {
       el('button', { type: 'button', onclick: () => u.yildizaDon() }, 'Yıldıza dön'),
     );
     giris.focus({ preventScroll: true });
-    await u.soruGoster(model, yapi.id);
+    try {
+      await u.soruGoster(model, yapi.id);
+      hazir = true;
+    } catch (hata) {
+      if (sinav !== s) return;
+      doldur(el('p', { role: 'alert' }, hata.message),
+        el('button', { type: 'button', onclick: soruCiz }, 'Yeniden dene'),
+        el('button', { type: 'button', onclick: () => {
+          s.sorular.splice(s.no, 1);
+          if (s.no < s.sorular.length) soruCiz();
+          else if (s.cevaplar.length) sonucCiz();
+          else kur();
+        } }, 'Puanlamadan atla'));
+    }
   }
 
   function sonucCiz() {

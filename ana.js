@@ -1,3 +1,4 @@
+import { agGorunur, sinavVerisi } from './ek-sorular.js';
 // ana.js: sahne, model yükleme, kamera, dokunma, yıldız. Durağan sahnede çizim yapılmaz (kirli bayrağı).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -86,7 +87,7 @@ async function modelYukle(ad) {
     if (!y.ok) throw new Error(`${ad}.glb okunamadı (HTTP ${y.status})`);
     return yukleyici.parseAsync(await y.arrayBuffer(), '');
   })]);
-  // Sınav bankası kaynak JSON'u kullanır. Öğren aynı kayıtları değiştirmez.
+  // Öğren eklerini yalnız maket kopyasına uygula.
   const veri = structuredClone(kaynak);
   let perine = null;
   if (ad === 'kemikpelvis') {
@@ -188,7 +189,7 @@ function gorunurlukUygula() {
   for (const [id, p] of model.parcalar) {
     const y = yapiBul(id);
     const acik = !onAcik.has(id) && !(ornekMi(id) && onAcik.has(piramit)) && (!cizgi(id) || id === (soru?.id ?? secili)) && (sinavda || (!gizliMi(id) && !soyulanlar.has(y?.katman)));
-    for (const [g, liste] of Object.entries(p)) for (const a of liste) a.visible = acik && !(a.userData.eskiDelik && kip === 'ogren') && (!a.userData.ek || (kip === 'ogren' && !sinavda)) && (g === 'tek' || g === gorunum);
+    for (const [g, liste] of Object.entries(p)) for (const a of liste) a.visible = acik && agGorunur(a, kip === 'ogren' || soru?.ekSoru) && (g === 'tek' || g === gorunum);
   }
   const secilen = !sinavda && secili ? yapiBul(secili) : null;
   // Halka tam konumu, vurgu da üzerinde bulunduğu dokuyu anlatır.
@@ -215,7 +216,7 @@ function gorunurlukUygula() {
     if (secilen.id === 'foramina-papillaria') noktaIsareti.visible = false;
   }
   if (denetim.maxDistance < Infinity) denetim.minDistance = denetim.maxDistance / 2.6 *
-    (kip === 'ogren' && secilen?.id === 'foramina-papillaria' ? 0.045 : 0.18);
+    ((soru?.ekSoru ? soru : secilen)?.id === 'foramina-papillaria' ? 0.045 : 0.18);
   renderer.shadowMap.needsUpdate = true;
   boya();
 }
@@ -390,6 +391,12 @@ function yapiyaUc(y) {
   const yon = V().fromArray(y.yildiz.kamera ?? [0, 0, 1]).normalize();
   // bakış yönü verinindir: kameralar kör denetimden sonra tek tek ayarlandı, burada değiştirilmez
   const tam = sigdirma(yon).uzak;
+  if (y.ekSoru) {
+    // Yüzey denetimindeki bakış eksenini koru, küçük hedefleri yakınlaştır.
+    const oran = y.id === 'foramina-papillaria' ? 0.072 : y.id === 'glandulae-areolares' ? 0.2 : 0.4;
+    ucur(yon, Math.max(denetim.minDistance, tam * oran), n);
+    return;
+  }
   if ((detay || y.ekAg) && kip === 'ogren' && !arayuz.sinavda()) {
     const olcek = y.id === 'foramina-papillaria' ? 0.072 : detay ? 0.28 : 0.43;
     const uzak = Math.max(denetim.minDistance, tam * olcek);
@@ -614,7 +621,7 @@ window.addEventListener('anatomi:tekrar', async (e) => {
   const { model: ad, id } = e.detail ?? {};
   if (!id || !dizin.some(d => d.model === ad) || arayuz.sinavda()) return;
   try {
-    const y = (await modelVerisi(ad)).yapilar.find(y => y.id === id) ?? fotolar(ad).find(y => y.id === id);
+    const y = sinavVerisi(await modelVerisi(ad)).yapilar.find(y => y.id === id) ?? fotolar(ad).find(y => y.id === id);
     if (!y || y.soru === false || !(y.yildiz || y.fotograf) || SINAVDISI[ad]?.includes(id)) {
       durumYaz('Bu yapı puanlı sınavda yok. Öğren bölümünden inceleyebilirsin.');
       return;
@@ -648,7 +655,7 @@ const arayuz = arayuzKur({
   gizleDegistir(id) { if (gizliMi(id)) goster(id); else gizli.add(id); gorunurlukUygula(); arayuz.ogrenCiz(); },
   yukleniyor: () => yukleniyor > 0,
   tohum: () => (Q.has('tohum') ? Number(Q.get('tohum')) | 0 : motorKipi.t !== null || motorKipi.demo || Q.has('soru') ? 7 : Date.now() | 0),
-  butunVeriler: async () => [...await Promise.all(dizin.map((d) => modelVerisi(d.model))), ...dizin.map((d) => ({ model: d.model, yapilar: fotolar(d.model) }))],
+  butunVeriler: async () => [...await Promise.all(dizin.map((d) => modelVerisi(d.model).then(sinavVerisi))), ...dizin.map((d) => ({ model: d.model, yapilar: fotolar(d.model) }))],
   fotolar: () => (model ? fotolar(model.veri.model) : []),
   fotoVar: () => fotoVeri.sorular.length > 0,
   fotoSecili: () => (foto.acik ? fotoBul(foto.id) : null),
@@ -669,15 +676,21 @@ const arayuz = arayuzKur({
     const fy = fotoBul(id);
     if (fy) { soru = null; await fotoAc(fy); return; }
     fotoKapat();
-    const y0 = (await modelVerisi(ad)).yapilar.find((y) => y.id === id);
-    if (no !== gosterNo || !(await modelSec(ad, y0.yildiz.gorunum)) || no !== gosterNo) return;
-    soru = yapiBul(id);
+    const y0 = sinavVerisi(await modelVerisi(ad)).yapilar.find((y) => y.id === id);
+    if (no !== gosterNo) return;
+    const yuklendi = await modelSec(ad, y0.yildiz.gorunum);
+    if (no !== gosterNo) return;
+    if (!yuklendi) throw Error('Maket yüklenemedi.');
+    soru = y0.ekSoru ? y0 : yapiBul(id);
     if (incele) { secili = id; secimGizle = soru.yildiz.gizle ?? []; }
     if (y0.yildiz.gorunum && gorunum !== y0.yildiz.gorunum) { gorunum = y0.yildiz.gorunum; }
     gizli.clear(); soyulan = 0;
     gorunurlukUygula();
     $('#gorunum').hidden = true;
     isik.sigdir(kutuBul());
+    if (soru.ekSoru && !aglar(id).some(a => a.visible)) {
+      throw Error('Ek yüzey yüklenemedi. Soruyu yeniden dene veya atla.');
+    }
     isaretKonumu(yildiz, soru);
     yildiz.visible = true;
     const s = sigdirma(varsayilanYon());

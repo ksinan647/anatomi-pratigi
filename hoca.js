@@ -1,3 +1,5 @@
+import { belirgin } from './ilk-bakis.js';
+import { ekSoru } from './ek-sorular.js';
 // Hoca modu: kendine ait fotoğraflarla tarayıcı içinde çalışır.
 import { KARELER, kareNo } from './hoca-veri.js';
 import { denetle } from './sinav.js';
@@ -259,6 +261,13 @@ function hocaKur() {
     $('hBilgi').textContent = '';
     kaydir.scrollTop = 0;
   }
+  const belirginler = () => KARELER.filter(mevcut).flatMap(adaylar)
+    .filter(({x}) => belirgin(x.model, x.id));
+  const hizli = buton('İlk bakış', () => {
+    const tekil = new Map(karistir(belirginler()).map(a => [a.x.id, a]));
+    baslat([...tekil.values()].slice(0, 10));
+  }, 'h-ana');
+  $('hKarma').before(hizli);
   async function goster(k, x = k.etiketler[0], git = true) {
     const istek = ++sira;
     tur = null;
@@ -269,6 +278,9 @@ function hocaKur() {
     $('hSinav').disabled = $('hOz').disabled = true;
     $('hOz').textContent = 'Kendini değerlendir · ' + k.etiketler.length;
     $('hSinav').textContent = '★ Bu kareyi sor · ' + adaylar(k).length;
+    const adet = new Set(belirginler().map(a => a.x.id)).size;
+    hizli.disabled = !adet;
+    hizli.textContent = 'İlk bakış · ' + Math.min(10, adet);
     $('hKarma').disabled = !KARELER.some(mevcut);
     $('hListe').replaceChildren(...k.etiketler.map(e => {
       const li = eleman('li','');
@@ -417,7 +429,7 @@ function hocaKur() {
         turAday.push(hedef);
         satir.append(buton('Fotoğrafta sor',()=>baslat([hedef])));
       }
-      if (!y.kare) satir.append(buton('3B sınavda sor',()=>{ kapat(); olayiYolla('anatomi:tekrar',y); }));
+      if (!y.kare || ekSoru(y.model, y.id)) satir.append(buton('3B sınavda sor',()=>{ kapat(); olayiYolla('anatomi:tekrar',y); }));
       const ilgili = k || KARELER.find(t=>t.etiketler.some(x=>ayni(x,y)));
       satir.append(buton('İncele',()=>{
         if (ilgili) goster(ilgili,ilgili.etiketler.find(x=>ayni(x,y)));

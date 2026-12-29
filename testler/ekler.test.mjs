@@ -56,7 +56,7 @@ for (const grup of gruplar) test(grup.join(' + ') + ' ekleri gerçek model ölç
   assert.ok(adet > 0, 'Ek ağ bulunamadı');
 });
 
-test('ekler 15 modelde puanlı soru havuzunu değiştirmez', async () => {
+test('Öğren ağları 15 maketin kaynak soru kayıtlarını değiştirmez', async () => {
   for (const { model } of JSON.parse(oku('dizin.json'))) {
     const { veri, once } = await incele(model);
     assert.deepEqual(sorular(veri), once, model);

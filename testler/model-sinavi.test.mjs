@@ -46,12 +46,12 @@ const ORNEKLER = [
   ['musculi obliquus externus abdominis', 'm. obliquus externus abdominis', 'dogru'],
   // yazım hatası
   ['cortex renails', 'cortex renalis', 'yazim'],
-  ['cartilago tyroidea', 'cartilago thyroidea', 'yazim'],
-  ['ductus coledochus', 'ductus choledochus', 'yazim'],
-  ['diafragma', 'diaphragma', 'yazim'],
+  ['cartilago tyroidea', 'cartilago thyroidea', 'dogru'],
+  ['ductus coledochus', 'ductus choledochus', 'dogru'],
+  ['diafragma', 'diaphragma', 'dogru'],
   ['concha nasalis superor', 'concha nasalis superior', 'yazim'],
-  ['musculus pektoralis minor', 'm. pectoralis minor', 'yazim'],
-  ['os sfenoidale', 'os sphenoidale', 'yazim'],
+  ['musculus pektoralis minor', 'm. pectoralis minor', 'dogru'],
+  ['os sfenoidale', 'os sphenoidale', 'dogru'],
   ['ureterr', 'ureter', 'yazim'],
   // yanlış: karıştırılması yasak nitelemeler
   ['bronchus principalis sinister', 'bronchus principalis dexter', 'yanlis'],
@@ -106,4 +106,23 @@ test('tür kısaltması atlanınca not düşülür, puan tam', () => {
   assert.equal(turNotu('renalis', bul('a. renalis')), 'a.');
   assert.equal(turNotu('m. pectoralis major', bul('m. pectoralis major')), null);
   assert.equal(turNotu('ureter', bul('ureter')), null);
+});
+
+for (const [ad, cevap] of [
+  ['atrium dextrum', 'atrium dexrti'], ['atrium dextrum', 'atrium dexturum'],
+  ['ren dexter', 'ren deksturum'], ['ventriculus dexter', 'ventrikülüs dexrti'],
+  ['a. iliaca externa', 'arterya iliyaka eksterna'], ['cortex renalis', 'korteks renalis'],
+  ['trachea', 'trakea'], ['oesophagus', 'özofagus'], ['cartilago thyroidea', 'kartilago tiroidea'],
+  ['vesica biliaris', 'vezika bilyaris'], ['m. pectoralis major', 'muskulus pektoralis mayör'],
+]) test('okunuş ve çekim: ' + cevap, () => {
+  const y = Y(ad);
+  assert.equal(denetle(cevap, y, [...havuz,y]), 'dogru');
+});
+for (const [ad, cevap] of [
+  ['atrium sinistrum','atrium dexrti'], ['ren sinister','ren dexturum'],
+  ['atrium dextrum','dexrti'], ['atrium dextrum','ventrikulus dexturum'],
+  ['a. iliaca externa','vena iliyaka eksterna'], ['a. iliaca externa','arterya iliyaka interna'],
+  ['m. pectoralis minor','pektoralis mayör'], ['v. cava inferior','vena kava süperiyor'],
+]) test('anlam değişirse reddet: ' + cevap, () => {
+  assert.equal(denetle(cevap, Y(ad), havuz), 'yanlis');
 });

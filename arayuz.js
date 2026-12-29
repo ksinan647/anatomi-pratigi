@@ -1,7 +1,7 @@
 import { ilkBakis } from './ilk-bakis.js';
 import { ekSoru } from './ek-sorular.js';
 // arayuz.js: paneller. three bilmez; uygulamayla yalnız verilen "u" nesnesi üzerinden konuşur.
-import { denetle, turNotu, soruSec, puan, yanlisSatirlari } from './sinav.js';
+import { denetle, okunusNotu, turNotu, soruSec, puan, yanlisSatirlari } from './sinav.js';
 import { ayrinti } from './kapsam.js';
 import { SINAVDISI } from './ayar.js';
 
@@ -159,7 +159,7 @@ export function arayuzKur(u) {
     const gonder = (cevap) => {
       if (!hazir || sinav !== s || s.cevaplar.length > s.no || u.yukleniyor()) return;
       const sonuc = denetle(cevap, yapi, s.havuz);
-      s.cevaplar.push({ sonuc, cevap, turEk: sonuc === 'dogru' ? turNotu(cevap, yapi) : null, model, latince: yapi.latince, turkce: yapi.turkce, soru: s.sorular[s.no] });
+      s.cevaplar.push({ sonuc, cevap, okunus: sonuc === 'dogru' && okunusNotu(cevap, yapi), turEk: sonuc === 'dogru' ? turNotu(cevap, yapi) : null, model, latince: yapi.latince, turkce: yapi.turkce, soru: s.sorular[s.no] });
       u.cevapBildir({ model, id: yapi.id, latince: yapi.latince, sonuc, cevap });
       s.no++;
       if (s.no < s.sorular.length) soruCiz(); else sonucCiz();
@@ -223,6 +223,9 @@ export function arayuzKur(u) {
         yanlislar.length ? el('button', { type: 'button', onclick: kopyala }, 'Yanlışları kopyala') : null,
         el('button', { type: 'button', onclick: kur }, 'Yeni sınav')),
       bilgi,
+      s.cevaplar.some(c => c.okunus) ? el('ul', { class: 'sonuc' },
+        ...s.cevaplar.filter(c => c.okunus).map(c => el('li', { class: 'not' },
+          el('b', { lang: 'la' }, c.latince), el('span', {}, 'Tam puan · Yazdığın: ' + c.cevap.trim())))) : null,
       s.cevaplar.some((c) => c.turEk) ? el('ul', { class: 'sonuc' }, ...s.cevaplar.filter((c) => c.turEk).map((c) => el('li', { class: 'not' },
         el('b', { lang: 'la' }, c.latince), el('span', {}, `Doğru, ama sınavda "${c.turEk}" yaz. Yazdığın: ${c.cevap.trim()}`)))) : null,
       yanlislar.length ? el('p', { class: 'ilerleme' }, 'Bir yanlışa dokun, yerini göstereyim.') : null,

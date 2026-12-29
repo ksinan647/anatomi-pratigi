@@ -91,8 +91,32 @@ export function bicimler(yapi) {
   return [...cikti.values()];
 }
 
+// Okunuş yalnız tam sözcüklerde eşleştirilir. Sağ ve sol ayrı kalır.
+function ses(s) {
+  const k = s.replace(/ae/g, 'e').replace(/oe/g, 'o')
+    .replace(/ph/g, 'f').replace(/th/g, 't').replace(/rh/g, 'r').replace(/ch/g, 'k')
+    .replace(/x/g, 'ks').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k')
+    .replace(/iy(?=[aeou])/g, 'i').replace(/y/g, 'i')
+    .replace(/([aeiou])z(?=[aeiou])/g, '$1s');
+  if (/^deks(?:ter|trae?|tri|trum|rti|turum|tirum|tir|tur)$/.test(k)) return 'dexter';
+  if (/^sinis(?:ter|trae?|tri|trum|turum|tirum)$/.test(k)) return 'sinister';
+  return k;
+}
+
+function sesEslesmesi(verilen, hedef) {
+  const a = verilen.map(ses), b = hedef.map(ses);
+  const tur = b[0];
+  const tursuz = TURLER.has(hedef[0]) && a[0] !== tur && a.length + 1 === b.length;
+  if (tursuz) b.shift();
+  if (a.length && a.join(' ') === b.join(' ')) return { d: 0, tam: true, tursuz, ses: true };
+  return null;
+}
+
 // Cevabın tek bir yazılışa uzaklığı: null = bu yazılışla eşleşemez.
 function yakinlik(verilen, hedef) {
+  if (verilen.join(' ') === hedef.join(' ')) return { d: 0, tam: true };
+  const sesli = sesEslesmesi(verilen, hedef);
+  if (sesli) return sesli;
   const tv = turu(verilen), th = turu(hedef);
   if (tv && th && tv !== th) return null;
   if (nitelemeler(verilen) !== nitelemeler(hedef)) return null;
@@ -120,10 +144,14 @@ export function denetle(cevap, yapi, havuz = []) {
   if (!verilen.length) return 'yanlis';
   const hedef = enYakin(verilen, yapi);
   if (!hedef) return 'yanlis';
-  if (hedef.tam && !hedef.tursuz) return 'dogru';
+  if (hedef.tam && !hedef.tursuz && !hedef.ses) return 'dogru';
   const kendi = new Set(bicimler(yapi).map((s) => s.join(' ')));
   for (const baska of havuz) {
     if (baska === yapi || bicimler(baska).some((s) => kendi.has(s.join(' ')))) continue;
+    if (hedef.ses) {
+      if (bicimler(baska).some(h => sesEslesmesi(verilen, h))) return 'yanlis';
+      continue;
+    }
     const y = enYakin(verilen, baska);
     // tür sözcüğü atlanınca iki yapıya birden uyuyorsa (renalis: a. mı v. mi) yanlıştır
     if (y && (y.tam || (!hedef.tam && y.d <= hedef.d + 1))) return 'yanlis';
@@ -131,10 +159,16 @@ export function denetle(cevap, yapi, havuz = []) {
   return hedef.tam ? 'dogru' : 'yazim';
 }
 
+export function okunusNotu(cevap, yapi) {
+  const verilen = sozcukler(cevap);
+  return !bicimler(yapi).some(h => h.join(' ') === verilen.join(' ')) &&
+    !!enYakin(verilen, yapi)?.ses;
+}
+
 /** Doğru ama tür kısaltması atlanmışsa ("m.", "a.") o kısaltma, değilse null. */
 export function turNotu(cevap, yapi) {
   const tur = turu(sozcukler(yapi.latince));
-  return tur && !turu(sozcukler(cevap)) ? TUR_KISA[tur] : null;
+  return tur && !turu(sozcukler(cevap)) && ses(sozcukler(cevap)[0] ?? "") !== ses(tur) ? TUR_KISA[tur] : null;
 }
 
 export function tohumluSayi(a) {

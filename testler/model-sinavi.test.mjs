@@ -44,15 +44,15 @@ const ORNEKLER = [
   ['columnae renalis', 'columnae renales', 'dogru'],
   ['pyramides renales', 'pyramis renalis', 'dogru'],
   ['musculi obliquus externus abdominis', 'm. obliquus externus abdominis', 'dogru'],
-  // yazım hatası
-  ['cortex renails', 'cortex renalis', 'yazim'],
-  ['cartilago tyroidea', 'cartilago thyroidea', 'dogru'],
-  ['ductus coledochus', 'ductus choledochus', 'dogru'],
-  ['diafragma', 'diaphragma', 'dogru'],
-  ['concha nasalis superor', 'concha nasalis superior', 'yazim'],
-  ['musculus pektoralis minor', 'm. pectoralis minor', 'dogru'],
-  ['os sfenoidale', 'os sphenoidale', 'dogru'],
-  ['ureterr', 'ureter', 'yazim'],
+  // Latince yazım hataları ve Türkçe okunuşlar
+  ['cortex renails', 'cortex renalis', 'dogru'],
+  ['cartilago tyroidea', 'cartilago thyroidea', 'yanlis'],
+  ['ductus coledochus', 'ductus choledochus', 'yanlis'],
+  ['diafragma', 'diaphragma', 'yanlis'],
+  ['concha nasalis superor', 'concha nasalis superior', 'dogru'],
+  ['musculus pektoralis minor', 'm. pectoralis minor', 'yanlis'],
+  ['os sfenoidale', 'os sphenoidale', 'yanlis'],
+  ['ureterr', 'ureter', 'dogru'],
   // yanlış: karıştırılması yasak nitelemeler
   ['bronchus principalis sinister', 'bronchus principalis dexter', 'yanlis'],
   ['concha nasalis inferior', 'concha nasalis superior', 'yanlis'],
@@ -110,13 +110,23 @@ test('tür kısaltması atlanınca not düşülür, puan tam', () => {
 
 for (const [ad, cevap] of [
   ['atrium dextrum', 'atrium dexrti'], ['atrium dextrum', 'atrium dexturum'],
+  ['oesophagus', 'osephagus'], ['oesophagus', 'oesphagus'],
+  ['ventriculus dexter','ventriculs dexter'], ['cortex renalis','cortxe renalis'],
+  ['trachea','trcahea'], ['mandibula','mandibla'],
+]) test('Latince yazım toleransı: ' + cevap, () => {
+  const y = Y(ad);
+  assert.equal(denetle(cevap, y, [...havuz,y]), 'dogru');
+});
+for (const [ad, cevap] of [
+  ['oesophagus','yemek borusu'], ['oesophagus','ozofagus'], ['cor','kalp'],
+  ['vagina','vajina'], ['ureter','üreter'], ['prostata','prostat'],
   ['ren dexter', 'ren deksturum'], ['ventriculus dexter', 'ventrikülüs dexrti'],
   ['a. iliaca externa', 'arterya iliyaka eksterna'], ['cortex renalis', 'korteks renalis'],
   ['trachea', 'trakea'], ['oesophagus', 'özofagus'], ['cartilago thyroidea', 'kartilago tiroidea'],
   ['vesica biliaris', 'vezika bilyaris'], ['m. pectoralis major', 'muskulus pektoralis mayör'],
-]) test('okunuş ve çekim: ' + cevap, () => {
-  const y = Y(ad);
-  assert.equal(denetle(cevap, y, [...havuz,y]), 'dogru');
+]) test('Türkçe yazım reddedilir: ' + cevap, () => {
+  const y = Y(ad, ad === 'cor' ? ['kalp'] : ad === 'vagina' ? ['vajina'] : []);
+  assert.equal(denetle(cevap, y, [...havuz,y]), 'yanlis');
 });
 for (const [ad, cevap] of [
   ['atrium sinistrum','atrium dexrti'], ['ren sinister','ren dexturum'],

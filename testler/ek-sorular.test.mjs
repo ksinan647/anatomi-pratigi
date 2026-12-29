@@ -92,3 +92,14 @@ test('İlk bakış 15 maketten seçer, ilk 10 soruda yapı ve maket tekrarlanmaz
   const foto = KARELER.flatMap(k => k.etiketler.filter(x => x.nokta && belirgin(x.model,x.id)));
   assert.equal(new Set(foto.map(x => x.id)).size, 47);
 });
+
+test('361 hedefte Latince ad kabul edilir, Türkçe açıklama puan almaz', () => {
+  for (const y of havuz.filter(puanli)) {
+    assert.equal(denetle(y.latince, y, havuz), 'dogru', y.latince);
+    if (y.turkce) assert.equal(denetle(y.turkce, y, havuz), 'yanlis', y.turkce);
+    if (y.id === 'oesophagus') assert.equal(denetle('osephagus', y, havuz), 'dogru');
+    if (/dext/.test(y.latince)) for (const s of ['dexrti','dexturum']) {
+      assert.equal(denetle(y.latince.replace(/dext\w+/,s), y, havuz), 'dogru', y.latince);
+    }
+  }
+});

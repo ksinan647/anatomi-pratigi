@@ -82,7 +82,7 @@ const turu = (s) => s.map((x) => TURLER.get(x)).find(Boolean) ?? null;
 export function bicimler(yapi) {
   const cikti = new Map();
   for (const ad of [yapi.latince, ...(yapi.es ?? [])]) {
-    if (!ad) continue;
+    if (!ad || turkce(ad)) continue;
     for (const v of [ad, ad.replace(/\([^)]*\)/g, ' ')]) {
       const s = sozcukler(v);
       if (s.length) cikti.set(s.join(' '), s);
@@ -91,43 +91,50 @@ export function bicimler(yapi) {
   return [...cikti.values()];
 }
 
-// Okunuş yalnız tam sözcüklerde eşleştirilir. Sağ ve sol ayrı kalır.
+// Türkçe eş adlar öğrenme kartında kalır. Kontrolü aksanları silmeden yap.
+function turkce(ad) {
+  return /[öüçşğ]/iu.test(ad) ||
+    /^(kalp|vajina|prostat|diyafram|pankreas|klitoris|özofagus|ozofagus|yemek borusu|soluk borusu|wirsung kanalı|santorini kanalı)$/i.test(ad.trim());
+}
+
+// Ses benzerliği tek başına puan kazandırmaz.
 function ses(s) {
   const k = s.replace(/ae/g, 'e').replace(/oe/g, 'o')
     .replace(/ph/g, 'f').replace(/th/g, 't').replace(/rh/g, 'r').replace(/ch/g, 'k')
     .replace(/x/g, 'ks').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k')
     .replace(/iy(?=[aeou])/g, 'i').replace(/y/g, 'i')
     .replace(/([aeiou])z(?=[aeiou])/g, '$1s');
-  if (/^deks(?:ter|trae?|tri|trum|rti|turum|tirum|tir|tur)$/.test(k)) return 'dexter';
-  if (/^sinis(?:ter|trae?|tri|trum|turum|tirum)$/.test(k)) return 'sinister';
   return k;
 }
 
-function sesEslesmesi(verilen, hedef) {
-  const a = verilen.map(ses), b = hedef.map(ses);
-  const tur = b[0];
-  const tursuz = TURLER.has(hedef[0]) && a[0] !== tur && a.length + 1 === b.length;
-  if (tursuz) b.shift();
-  if (a.length && a.join(' ') === b.join(' ')) return { d: 0, tam: true, tursuz, ses: true };
-  return null;
+function taraf(s) {
+  if (/^dex(?:ter|trae?|tri|trum|rti|turum|tirum|tir|tur)$/.test(s)) return 'dexter';
+  if (/^sinis(?:ter|trae?|tri|trum|turum|tirum)$/.test(s)) return 'sinister';
+  return s;
 }
 
 // Cevabın tek bir yazılışa uzaklığı: null = bu yazılışla eşleşemez.
 function yakinlik(verilen, hedef) {
   if (verilen.join(' ') === hedef.join(' ')) return { d: 0, tam: true };
-  const sesli = sesEslesmesi(verilen, hedef);
-  if (sesli) return sesli;
+  verilen = verilen.map(taraf);
+  hedef = hedef.map(taraf);
   const tv = turu(verilen), th = turu(hedef);
   if (tv && th && tv !== th) return null;
   if (nitelemeler(verilen) !== nitelemeler(hedef)) return null;
   let a = verilen, b = hedef, eksikTur = 0;
   if (!tv !== !th) { a = a.filter((x) => !TURLER.has(x)); b = b.filter((x) => !TURLER.has(x)); eksikTur = 1; }
   const va = a.join(' '), vb = b.join(' ');
+  // Örneğin 'trakea' ve 'trachea' aynı duyulsa da Latince yazım aranır.
+  if (a.length === b.length && a.some((x,i) => x !== b[i] && ses(x) === ses(b[i]))) return null;
   // tür sözcüğünü atlamak doğrudur (not düşülür); yapının türü yokken tür eklemek yazım hatasıdır
   if (va === vb) return eksikTur && tv ? { d: 1, tam: false } : { d: 0, tam: true, tursuz: !!eksikTur };
   // sözcükleri bitişik ya da ayrı yazmak tek hata sayılır
   const d = va.replace(/ /g, '') === vb.replace(/ /g, '') ? 1 : uzaklik(va, vb);
-  return d <= esik(vb.length) ? { d: d + eksikTur, tam: false } : null;
+  if (d > esik(vb.length)) return null;
+  // Her kelime kendi uzunluğuna göre sınanır. Kısa kelimeyi uzun komşusu kurtarmasın.
+  const yakin = a.length === b.length && (!eksikTur || !tv) &&
+    a.every((x,i) => uzaklik(x,b[i]) <= Math.min(2,esik(b[i].length)));
+  return { d, tam: false, yakin };
 }
 const enYakin = (verilen, yapi) => bicimler(yapi)
   .map((h) => yakinlik(verilen, h)).filter(Boolean)
@@ -141,34 +148,32 @@ const enYakin = (verilen, yapi) => bicimler(yapi)
  */
 export function denetle(cevap, yapi, havuz = []) {
   const verilen = sozcukler(cevap);
-  if (!verilen.length) return 'yanlis';
+  if (!verilen.length || turkce(String(cevap))) return 'yanlis';
+  if (yapi.turkce && sadelestir(yapi.turkce) === verilen.join(' ') &&
+      sadelestir(yapi.latince) !== verilen.join(' ')) return 'yanlis';
   const hedef = enYakin(verilen, yapi);
   if (!hedef) return 'yanlis';
-  if (hedef.tam && !hedef.tursuz && !hedef.ses) return 'dogru';
+  if (hedef.tam && !hedef.tursuz) return 'dogru';
   const kendi = new Set(bicimler(yapi).map((s) => s.join(' ')));
   for (const baska of havuz) {
     if (baska === yapi || bicimler(baska).some((s) => kendi.has(s.join(' ')))) continue;
-    if (hedef.ses) {
-      if (bicimler(baska).some(h => sesEslesmesi(verilen, h))) return 'yanlis';
-      continue;
-    }
     const y = enYakin(verilen, baska);
     // tür sözcüğü atlanınca iki yapıya birden uyuyorsa (renalis: a. mı v. mi) yanlıştır
-    if (y && (y.tam || (!hedef.tam && y.d <= hedef.d + 1))) return 'yanlis';
+    if (y && (y.tam || (!hedef.tam && y.d <= hedef.d))) return 'yanlis';
   }
-  return hedef.tam ? 'dogru' : 'yazim';
+  return hedef.tam || hedef.yakin ? 'dogru' : 'yazim';
 }
 
 export function okunusNotu(cevap, yapi) {
   const verilen = sozcukler(cevap);
   return !bicimler(yapi).some(h => h.join(' ') === verilen.join(' ')) &&
-    !!enYakin(verilen, yapi)?.ses;
+    !!enYakin(verilen, yapi);
 }
 
 /** Doğru ama tür kısaltması atlanmışsa ("m.", "a.") o kısaltma, değilse null. */
 export function turNotu(cevap, yapi) {
   const tur = turu(sozcukler(yapi.latince));
-  return tur && !turu(sozcukler(cevap)) && ses(sozcukler(cevap)[0] ?? "") !== ses(tur) ? TUR_KISA[tur] : null;
+  return tur && !turu(sozcukler(cevap)) ? TUR_KISA[tur] : null;
 }
 
 export function tohumluSayi(a) {
